@@ -14,7 +14,7 @@ const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
 const VERSIE = 'v1';
-const CMS_STANDAARD = 'https://beheerscherm.jorritbasten31.workers.dev';
+const CMS_STANDAARD = 'https://beheer.newabstract.nl';
 
 const pakket = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const bestanden = Array.isArray(pakket.webstudioKit) ? pakket.webstudioKit : [];
