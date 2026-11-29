@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * A small card on phones: "Put Webstudio Jorrit on your home screen". On
+ * A small card on phones: "Put Webstudio New Abstract on your home screen". On
  * Android the browser can add it in one tap; on iPhone we show where to tap.
  * Hidden once added (opened from the home screen) or dismissed.
  */

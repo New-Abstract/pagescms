@@ -7,7 +7,7 @@ const path = require('path');
 
 const ROOT = __dirname;
 // Het beheerscherm (formulier, bezoekersteller, live voorbeeld). CMS_URL in Cloudflare Pages mag het overschrijven.
-const CMS_STANDAARD = 'https://beheerscherm.jorritbasten31.workers.dev';
+const CMS_STANDAARD = 'https://beheer.newabstract.nl';
 const DIST = path.join(ROOT, 'dist');
 const leesJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 

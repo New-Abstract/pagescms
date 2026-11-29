@@ -68,7 +68,9 @@ const newContext = async (browser, options) => {
   await step("Tekst aanpassen en opslaan komt in het bestand", async () => {
     const nieuw = `Smoke test ${Date.now()}`;
     await page.goto(`${BASE}${SITE_PATH}/file/home`, { timeout: TIMEOUT });
-    const field = page.getByLabel("Titel in Google", { exact: false }).first();
+    // "Google en delen" is one closed row since the calmer edit panel; open it first.
+    await page.getByRole("button", { name: "Google en delen" }).first().click();
+    const field = page.locator('[data-field="seo.titel"] input').first();
     await field.waitFor();
     await field.fill(nieuw);
     await page.getByRole("button", { name: "Opslaan", exact: true }).first().click();
@@ -124,7 +126,7 @@ const newContext = async (browser, options) => {
 
   await step("Telefoon: bewerken opent met de balk Bewerken / Voorbeeld / Opslaan", async () => {
     await mobile.goto(`${BASE}${SITE_PATH}/file/home`, { timeout: TIMEOUT });
-    await mobile.getByLabel("Titel in Google", { exact: false }).first().waitFor();
+    await mobile.getByRole("button", { name: "Google en delen" }).first().waitFor();
     await mobile.getByRole("tab", { name: "Bewerken", exact: true }).waitFor();
     await mobile.getByRole("tab", { name: "Voorbeeld", exact: true }).waitFor();
     await mobile.getByRole("button", { name: /^(Opslaan|Opgeslagen)$/ }).last().waitFor();
