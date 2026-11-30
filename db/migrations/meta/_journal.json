@@ -162,6 +162,13 @@
       "when": 1795468898198,
       "tag": "0022_enable_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796082842635,
+      "tag": "0023_signin_guard_and_ci_indexes",
+      "breakpoints": true
     }
   ]
 }

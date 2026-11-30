@@ -14,6 +14,7 @@ import { render } from "@react-email/render";
 import { getGithubAppConfig, type GithubAppConfig } from "@/lib/github-app-config";
 import { brand } from "@/lib/brand";
 import { t } from "@/lib/i18n";
+import { allowSignInCode } from "@/lib/signin-guard";
 
 const createAuth = (github: GithubAppConfig | null) => betterAuth({
   baseURL: getBaseUrl(),
@@ -28,6 +29,10 @@ const createAuth = (github: GithubAppConfig | null) => betterAuth({
     },
   },
   account: {
+    // Webstudio: GitHub login keys are stored encrypted (with BETTER_AUTH_SECRET),
+    // so a copy of the database alone is not enough to reach client sites.
+    // Old plain keys keep working and get encrypted at the next login.
+    encryptOAuthTokens: true,
     accountLinking: {
       enabled: true,
       trustedProviders: ["github"],
@@ -164,8 +169,10 @@ const createAuth = (github: GithubAppConfig | null) => betterAuth({
       allowedAttempts: 5,
       storeOTP: "encrypted",
       resendStrategy: "reuse",
-      sendVerificationOTP: async ({ email, otp, type }) => {
+      sendVerificationOTP: async ({ email, otp, type }, ctx) => {
         if (type !== "sign-in") return;
+        // Webstudio: only known people get a code, and not too often.
+        if (!(await allowSignInCode(email, ctx?.request))) return;
 
         const subject = t("Your sign-in code for {name}: {otp}", { name: brand.name, otp });
         const html = await render(

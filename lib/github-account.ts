@@ -2,16 +2,42 @@ import { cache } from "react";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { accountTable, userTable } from "@/db/schema";
+import { symmetricDecrypt } from "better-auth/crypto";
 import { createOctokitInstance } from "@/lib/utils/octokit";
 
-// Read the linked GitHub OAuth account for a user.
+// Webstudio: Better Auth stores GitHub keys encrypted (encryptOAuthTokens in
+// lib/auth.ts). Encrypted keys are hex; real GitHub keys look like "gho_…", so
+// old unencrypted keys are passed through until the next login.
+const looksEncrypted = (value: string) =>
+  value.startsWith("$ba$") || (value.length > 32 && /^[0-9a-f]+$/i.test(value));
+
+const decryptToken = async (value: string | null | undefined) => {
+  if (!value || !looksEncrypted(value)) return value ?? null;
+  const secret = process.env.AUTH_SECRET || process.env.BETTER_AUTH_SECRET;
+  if (!secret) return null;
+  try {
+    return await symmetricDecrypt({ key: secret, data: value });
+  } catch {
+    // Secret changed: treat as logged out of GitHub until the next login.
+    console.warn("[auth] could not decrypt stored GitHub key; sign in again");
+    return null;
+  }
+};
+
+// Read the linked GitHub OAuth account for a user (keys decrypted).
 const getGithubAccount = cache(async (userId: string) => {
-  return db.query.accountTable.findFirst({
+  const account = await db.query.accountTable.findFirst({
     where: and(
       eq(accountTable.userId, userId),
       eq(accountTable.providerId, "github")
     )
   });
+  if (!account) return account;
+  return {
+    ...account,
+    accessToken: await decryptToken(account.accessToken),
+    refreshToken: await decryptToken(account.refreshToken),
+  };
 });
 
 const getGithubId = cache(async (userId: string): Promise<number | null> => {
@@ -68,4 +94,4 @@ const syncGithubProfileOnLogin = async (userId: string) => {
     .where(eq(userTable.id, userId));
 };
 
-export { getGithubAccount, getGithubId, syncGithubProfileOnLogin };
+export { decryptToken, getGithubAccount, getGithubId, syncGithubProfileOnLogin };
