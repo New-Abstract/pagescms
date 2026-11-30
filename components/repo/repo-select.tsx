@@ -24,6 +24,8 @@ import { hasGithubIdentity } from "@/lib/authz-shared";
 import { requireApiSuccess } from "@/lib/api-client";
 import { t, timeAgo } from "@/lib/i18n";
 
+const CLIENT_SEARCH_MIN_SITES = 8;
+
 export function RepoSelect({
   onAccountSelect
 }: {
@@ -45,6 +47,8 @@ export function RepoSelect({
   );
   const [results, setResults] = useState<any[] | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  // Number of websites without a search filter, so typing never hides the search box.
+  const [siteCount, setSiteCount] = useState(0);
 
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -91,6 +95,7 @@ export function RepoSelect({
         );
   
         setResults(data.data);
+        if (!debouncedKeyword) setSiteCount(data.data.length);
       } catch (error: any) {
         if (error.name !== "AbortError") {
           console.error(error);
@@ -108,6 +113,9 @@ export function RepoSelect({
     };
   }, [debouncedKeyword, selectedAccount]);
 
+  // Clients only get the search box once they have enough websites for it to help.
+  const showSearch = isGithubUser || siteCount > CLIENT_SEARCH_MIN_SITES;
+
   const resultsLoadingSkeleton = useMemo(() => (
     <ul>
       {[...Array(5)].map((_, index) => (
@@ -124,7 +132,7 @@ export function RepoSelect({
 
   return (
     <div className="flex flex-col gap-y-4">
-      <div className="flex w-full max-w items-center gap-x-2">
+      {(showSearch || isGithubUser || accounts.length > 1) && <div className="flex w-full max-w items-center gap-x-2">
         {(isGithubUser || accounts.length > 1) && <ButtonGroup>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -176,7 +184,7 @@ export function RepoSelect({
             </Tooltip>
           )}
         </ButtonGroup>}
-        <div className="relative flex-1"> 
+        {showSearch && <div className="relative flex-1">
           <Input
             placeholder={t("Search websites")}
             className="pl-9"
@@ -184,8 +192,8 @@ export function RepoSelect({
             onChange={(e) => setKeyword(e.target.value)}
           />
           <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none"/>
-        </div>
-      </div>
+        </div>}
+      </div>}
       {isLoading || results === null
         ? resultsLoadingSkeleton
         : searchResults.length > 0
