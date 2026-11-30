@@ -128,7 +128,8 @@ export function RepoSelect({
   }, [isGithubUser, isLoading, results, router]);
 
   // Clients: no account picker, and search only when the list is long.
-  const showSearch = isGithubUser || (results?.length ?? 0) > 6;
+  // (results is always the full list for clients, so typing never hides the box.)
+  const showSearch = isGithubUser || (results?.length ?? 0) > 8;
 
   const resultsLoadingSkeleton = useMemo(() => (
     <ul>
@@ -146,7 +147,7 @@ export function RepoSelect({
 
   return (
     <div className="flex flex-col gap-y-4">
-      <div className="flex w-full max-w items-center gap-x-2">
+      {showSearch && <div className="flex w-full max-w items-center gap-x-2">
         {isGithubUser && <ButtonGroup>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -207,7 +208,7 @@ export function RepoSelect({
           />
           <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none"/>
         </div>}
-      </div>
+      </div>}
       {isLoading || results === null
         ? resultsLoadingSkeleton
         : searchResults.length > 0
