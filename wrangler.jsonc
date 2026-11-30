@@ -18,6 +18,10 @@
   // Run the editor close to the database and GitHub instead of close to the
   // visitor: one page needs many small calls to both, so that is much faster.
   "placement": { "mode": "smart" },
+  // Max CPU time per request (Workers Paid). The default of 30 s is more than the
+  // editor ever needs; 10 s is plenty for the heaviest page and also caps the
+  // cost of a runaway request. Only works on the Paid plan.
+  "limits": { "cpu_ms": 10000 },
   // Keeps database connections open close to the database (Cloudflare
   // Hyperdrive "beheerscherm-db"), so a request no longer has to connect first.
   // db/index.ts uses it when present and falls back to DATABASE_URL otherwise.
