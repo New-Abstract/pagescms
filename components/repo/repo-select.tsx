@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDebounce } from "use-debounce";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useUser } from "@/contexts/user-context";
 import { getGithubInstallationUrl } from "@/lib/github-app";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -31,6 +32,7 @@ export function RepoSelect({
 }) {
   const { user } = useUser();
   const isGithubUser = hasGithubIdentity(user);
+  const router = useRouter();
 
   const accounts = useMemo(() => {
     if (!user) return [];
@@ -50,11 +52,11 @@ export function RepoSelect({
 
   const searchResults = useMemo(() => {
     if (!results) return [];
-    if (selectedAccount?.repositorySelection !== "all") {
+    if (!isGithubUser || selectedAccount?.repositorySelection !== "all") {
       return results.filter((result: any) => result.repo.toLowerCase().includes(keyword.toLowerCase()));
     }
     return results;
-  }, [results, keyword, selectedAccount]);
+  }, [results, keyword, selectedAccount, isGithubUser]);
 
   const selectedAccountInstallationUrl = useMemo(() => {
     if (!selectedAccount) return null;
@@ -72,25 +74,36 @@ export function RepoSelect({
   
       abortControllerRef.current?.abort();
       abortControllerRef.current = new AbortController();
+      const signal = abortControllerRef.current.signal;
   
       setIsLoading(true);
       try {
-        const params = new URLSearchParams({
-          type: selectedAccount.type,
-          keyword: debouncedKeyword,
-          repository_selection: selectedAccount.repositorySelection
-        });
-  
-        const response = await fetch(
-          `/api/repos/${selectedAccount.login}?${params.toString()}`,
-          { signal: abortControllerRef.current.signal }
-        );
-        const data = await requireApiSuccess<{ status: string; data: any[]; message?: string }>(
-          response,
-          "Failed to fetch repos",
-        );
-  
-        setResults(data.data);
+        // Clients see one list of all their websites, whoever owns them; Jorrit picks an account.
+        const fetchAccount = async (account: any) => {
+          const params = new URLSearchParams({
+            type: account.type,
+            keyword: isGithubUser ? debouncedKeyword : "",
+            repository_selection: account.repositorySelection
+          });
+          const response = await fetch(`/api/repos/${account.login}?${params.toString()}`, { signal });
+          const data = await requireApiSuccess<{ status: string; data: any[]; message?: string }>(
+            response,
+            "Failed to fetch repos",
+          );
+          return data.data;
+        };
+        const lists = isGithubUser
+          ? [await fetchAccount(selectedAccount)]
+          : await Promise.all(
+              accounts.filter((a: any, i: number) => accounts.findIndex((b: any) => b.login === a.login) === i).map(fetchAccount),
+            );
+        const seen = new Set<string>();
+        setResults(lists.flat().filter((r: any) => {
+          const key = `${r.owner}/${r.repo}`.toLowerCase();
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }));
       } catch (error: any) {
         if (error.name !== "AbortError") {
           console.error(error);
@@ -106,7 +119,16 @@ export function RepoSelect({
     return () => {
       abortControllerRef.current?.abort();
     };
-  }, [debouncedKeyword, selectedAccount]);
+  }, [debouncedKeyword, selectedAccount, accounts, isGithubUser]);
+
+  // A client with exactly one website goes straight to it.
+  useEffect(() => {
+    if (isGithubUser || isLoading || !results || results.length !== 1) return;
+    router.replace(`/${results[0].owner}/${results[0].repo}`);
+  }, [isGithubUser, isLoading, results, router]);
+
+  // Clients: no account picker, and search only when the list is long.
+  const showSearch = isGithubUser || (results?.length ?? 0) > 6;
 
   const resultsLoadingSkeleton = useMemo(() => (
     <ul>
@@ -125,7 +147,7 @@ export function RepoSelect({
   return (
     <div className="flex flex-col gap-y-4">
       <div className="flex w-full max-w items-center gap-x-2">
-        {(isGithubUser || accounts.length > 1) && <ButtonGroup>
+        {isGithubUser && <ButtonGroup>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline">
@@ -176,7 +198,7 @@ export function RepoSelect({
             </Tooltip>
           )}
         </ButtonGroup>}
-        <div className="relative flex-1"> 
+        {showSearch && <div className="relative flex-1"> 
           <Input
             placeholder={t("Search websites")}
             className="pl-9"
@@ -184,7 +206,7 @@ export function RepoSelect({
             onChange={(e) => setKeyword(e.target.value)}
           />
           <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none"/>
-        </div>
+        </div>}
       </div>
       {isLoading || results === null
         ? resultsLoadingSkeleton
