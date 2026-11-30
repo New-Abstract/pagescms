@@ -75,6 +75,10 @@ export function About() {
     return compareSemver(version, latestVersion) < 0;
   }, [latestVersion]);
 
+  // Only the builder (GitHub login, not in client view) sees this window: clients
+  // never see Pages CMS, versions or GitHub links.
+  if (!isBuilder) return null;
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <TooltipProvider>
