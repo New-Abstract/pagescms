@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronsUpDown, LockKeyhole, Search, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { hasGithubIdentity } from "@/lib/authz-shared";
+import { useIsBuilderView } from "@/lib/client-view";
 import { requireApiSuccess } from "@/lib/api-client";
 import { t, timeAgo } from "@/lib/i18n";
 
@@ -31,7 +31,8 @@ export function RepoSelect({
   onAccountSelect?: (account: any) => void
 }) {
   const { user } = useUser();
-  const isGithubUser = hasGithubIdentity(user);
+  // Builder view: GitHub login and not "Bekijk als klant". Otherwise this is the client screen.
+  const isGithubUser = useIsBuilderView();
   const router = useRouter();
 
   const accounts = useMemo(() => {

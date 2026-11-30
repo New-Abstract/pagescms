@@ -8,6 +8,7 @@ import { RepoTemplates } from "@/components/repo/repo-templates";
 import { RepoLatest } from "@/components/repo/repo-latest";
 import { DocumentTitle } from "@/components/document-title";
 import { hasGithubIdentity } from "@/lib/authz-shared";
+import { useIsBuilderView } from "@/lib/client-view";
 import {
   Empty,
   EmptyContent,
@@ -24,6 +25,7 @@ export default function Page() {
   const [hasRecentVisits, setHasRecentVisits] = useState(false);
   const { user } = useUser();
   const isGithubUser = hasGithubIdentity(user);
+  const builderView = useIsBuilderView();
 
   useEffect(() => {
     setHasRecentVisits(getVisits().length > 0);
@@ -48,13 +50,13 @@ export default function Page() {
             )}
             <div className="space-y-4">
               <h2 className="text-lg font-medium tracking-tight">
-                {isGithubUser ? t("Open a project") : t("Your websites")}
+                {builderView ? t("Open a project") : t("Your websites")}
               </h2>
               <RepoSelect
                 onAccountSelect={(account) => setDefaultAccount(account)}
               />
             </div>
-            {isGithubUser && (
+            {builderView && (
               <div className="space-y-4">
                 <h2 className="text-lg font-medium tracking-tight">
                   {t("Create from a template")}
