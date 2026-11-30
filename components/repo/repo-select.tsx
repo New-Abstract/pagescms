@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronsUpDown, LockKeyhole, Search, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { hasGithubIdentity } from "@/lib/authz-shared";
+import { useIsBuilderView } from "@/lib/client-view";
 import { requireApiSuccess } from "@/lib/api-client";
 import { t, timeAgo } from "@/lib/i18n";
 
@@ -31,7 +31,8 @@ export function RepoSelect({
   onAccountSelect?: (account: any) => void
 }) {
   const { user } = useUser();
-  const isGithubUser = hasGithubIdentity(user);
+  // Builder view: GitHub login and not "Bekijk als klant". Otherwise this is the client screen.
+  const isGithubUser = useIsBuilderView();
   const router = useRouter();
 
   const accounts = useMemo(() => {
@@ -128,7 +129,8 @@ export function RepoSelect({
   }, [isGithubUser, isLoading, results, router]);
 
   // Clients: no account picker, and search only when the list is long.
-  const showSearch = isGithubUser || (results?.length ?? 0) > 6;
+  // (results is always the full list for clients, so typing never hides the box.)
+  const showSearch = isGithubUser || (results?.length ?? 0) > 8;
 
   const resultsLoadingSkeleton = useMemo(() => (
     <ul>
@@ -146,7 +148,7 @@ export function RepoSelect({
 
   return (
     <div className="flex flex-col gap-y-4">
-      <div className="flex w-full max-w items-center gap-x-2">
+      {showSearch && <div className="flex w-full max-w items-center gap-x-2">
         {isGithubUser && <ButtonGroup>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -207,7 +209,7 @@ export function RepoSelect({
           />
           <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none"/>
         </div>}
-      </div>
+      </div>}
       {isLoading || results === null
         ? resultsLoadingSkeleton
         : searchResults.length > 0
