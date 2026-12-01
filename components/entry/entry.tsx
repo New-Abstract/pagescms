@@ -120,10 +120,13 @@ export function Entry({
   title,
   headerMeta,
   onSave,
+  copyFrom,
 }: {
   name?: string;
   path?: string;
   parent?: string;
+  /** Webstudio: start a new entry as a copy of the entry at this path. */
+  copyFrom?: string;
   title?: string;
   headerMeta?: ReactNode;
   onSave?: (data: Record<string, unknown>) => void;
@@ -138,7 +141,7 @@ export function Entry({
     }
     return t("Edit");
   });
-  const [isLoading, setIsLoading] = useState(path ? true : false);
+  const [isLoading, setIsLoading] = useState(path || copyFrom ? true : false);
   const [isSaving, setIsSaving] = useState(false);
   const [isFormDirty, setIsFormDirty] = useState(false);
   const [hasRegisteredChanges, setHasRegisteredChanges] = useState(false);
@@ -215,7 +218,50 @@ export function Entry({
         : schema.fields;
   }, [schema, entry, path, showFilenameField]);
 
+  // Webstudio: "Dupliceren". Load the original once and add "(kopie)" to its
+  // title, so the client sees right away that this is the copy.
+  const copySourceUrl = !initialPath && copyFrom
+    ? `/api/${config.owner}/${config.repo}/${encodeURIComponent(config.branch)}/entries/${encodeURIComponent(copyFrom)}?name=${encodeURIComponent(name)}`
+    : null;
+  const { data: copySource, error: copySourceError } = useSWR<EntryData>(
+    copySourceUrl,
+    async (apiUrl: string) => {
+      const response = await fetch(apiUrl);
+      const data = await requireApiSuccess<any>(response, "Failed to fetch entry");
+      return data.data as EntryData;
+    },
+    { revalidateOnFocus: false, revalidateOnReconnect: false },
+  );
+  const copiedContent = useMemo(() => {
+    const source = copySource?.contentObject;
+    if (!source || !schema) return null;
+    const copy = structuredClone(source) as Record<string, unknown>;
+    if (Array.isArray(copy)) return copy;
+    const primaryField = getPrimaryField(schema);
+    if (primaryField) {
+      const keys = String(primaryField).split(".");
+      let target: Record<string, unknown> | undefined = copy;
+      for (const key of keys.slice(0, -1)) {
+        const next: unknown = target?.[key];
+        target = next && typeof next === "object" ? next as Record<string, unknown> : undefined;
+      }
+      const last = keys[keys.length - 1];
+      if (target && typeof target[last] === "string" && target[last]) {
+        target[last] = `${target[last]} ${t("(copy)")}`;
+      }
+    }
+    return copy;
+  }, [copySource, schema]);
+  useEffect(() => {
+    if (!copySourceUrl) return;
+    if (copySource || copySourceError) setIsLoading(false);
+    if (copySourceError) setError(copySourceError instanceof Error ? copySourceError.message : "Failed to fetch entry.");
+  }, [copySource, copySourceError, copySourceUrl]);
+
   const entryContentObject = useMemo(() => {
+    if (!path && copiedContent) {
+      return schema?.list === true ? { listWrapper: copiedContent } : copiedContent;
+    }
     return path
       ? schema?.list === true
         ? { listWrapper: entry?.contentObject }
@@ -223,7 +269,7 @@ export function Entry({
       : schema?.list === true
         ? { listWrapper: [] }
         : {};
-  }, [schema, entry, path]);
+  }, [schema, entry, path, copiedContent]);
 
   // Live preview
   const previewUrl = useMemo(() => {
@@ -1117,6 +1163,9 @@ export function Entry({
                     canRename={canRename}
                     onDelete={handleDelete}
                     onRename={handleRename}
+                    duplicateHref={schemaType === "collection" && canCreate
+                      ? `/${config.owner}/${config.repo}/${encodeURIComponent(config.branch)}/collection/${encodeURIComponent(name)}/new?kopie=${encodeURIComponent(path)}&parent=${encodeURIComponent(getParentPath(normalizePath(path)))}`
+                      : undefined}
                   >
                     <Button variant="outline" size="icon" disabled={isBusy}>
                       <EllipsisVertical />
@@ -1130,7 +1179,7 @@ export function Entry({
         </div>
       )}
     </div>
-  ), [canUndo, canRedo, undo, redo, isFileEditorMode, breadcrumbNode, canDelete, canRename, filenameChanged, filenameFieldMode, filenameValue, handleDelete, handleRename, hasChanges, hasRegisteredChanges, headerActionsNode, headerMeta, historyData, isBusy, isFilenameUnlocked, isFormDirty, isLoading, name, path, schemaType, sha, showFilenameField, showHeaderActions]);
+  ), [canUndo, canRedo, undo, redo, isFileEditorMode, breadcrumbNode, canDelete, canRename, filenameChanged, filenameFieldMode, filenameValue, handleDelete, handleRename, hasChanges, hasRegisteredChanges, headerActionsNode, headerMeta, historyData, isBusy, isFilenameUnlocked, isFormDirty, isLoading, name, path, schemaType, sha, showFilenameField, showHeaderActions, canCreate, config.branch, config.owner, config.repo]);
 
   useRepoHeader({ header: headerNode });
 

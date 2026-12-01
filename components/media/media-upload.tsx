@@ -12,6 +12,27 @@ import { t } from "@/lib/i18n";
 import { shrinkImage } from "@/lib/image-resize";
 import { isConceptBranch } from "@/lib/concept";
 import { announceSaved } from "@/components/repo/publish-bar";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+// Webstudio: what to do when a photo with the same name already exists.
+type ConflictChoice = "replace" | "keep" | "skip";
+
+type ConflictQuestion = {
+  name: string;
+  more: boolean;
+  resolve: (answer: { choice: ConflictChoice; forAll: boolean }) => void;
+};
+
+class FileExistsError extends Error {}
 
 interface MediaUploadContextValue {
   handleFiles: (files: File[]) => Promise<void>;
@@ -81,28 +102,48 @@ function MediaUploadRoot({ children, path, onUpload, media, extensions, multiple
       : undefined;
   }, [extensions, configMedia?.extensions]);
 
+  const [question, setQuestion] = useState<ConflictQuestion | null>(null);
+  const [forAllChecked, setForAllChecked] = useState(false);
+
+  const ask = useCallback((name: string, more: boolean) => (
+    new Promise<{ choice: ConflictChoice; forAll: boolean }>((resolve) => {
+      setForAllChecked(false);
+      setQuestion({ name, more, resolve });
+    })
+  ), []);
+
+  const answer = useCallback((choice: ConflictChoice) => {
+    setQuestion((current) => {
+      current?.resolve({ choice, forAll: forAllChecked });
+      return null;
+    });
+  }, [forAllChecked]);
+
   const handleFiles = useCallback(async (files: File[]) => {
-    try {
-      for (const pickedFile of files) {
-        const originalFile = withPhotoName(pickedFile);
-        const uploadFilename = getUploadFileName(
-          originalFile.name,
-          rename ?? configMedia?.rename,
-        );
+    // A choice made with "Doe dit ook voor de andere foto's".
+    let rememberedChoice: ConflictChoice | null = null;
 
-        const uploadPromise = (async () => {
-          const file = await shrinkImage(originalFile);
-          const content = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => {
-              const base64Content = (reader.result as string).replace(/^(.+,)/, "");
-              resolve(base64Content);
-            };
-            reader.onerror = () => reject(new Error("Failed to read file"));
-            reader.readAsDataURL(file);
-          });
+    for (let index = 0; index < files.length; index++) {
+      const originalFile = withPhotoName(files[index]);
+      const uploadFilename = getUploadFileName(
+        originalFile.name,
+        rename ?? configMedia?.rename,
+      );
+      const fullPath = joinPathSegments([path ?? "", uploadFilename]);
 
-          const fullPath = joinPathSegments([path ?? "", uploadFilename]);
+      try {
+        const file = await shrinkImage(originalFile);
+        const content = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const base64Content = (reader.result as string).replace(/^(.+,)/, "");
+            resolve(base64Content);
+          };
+          reader.onerror = () => reject(new Error("Failed to read file"));
+          reader.readAsDataURL(file);
+        });
+
+        const send = async (onConflict: "error" | "replace" | "rename") => {
           const response = await fetch(`/api/${config.owner}/${config.repo}/${encodeURIComponent(config.branch)}/files/${encodeURIComponent(fullPath)}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -110,31 +151,60 @@ function MediaUploadRoot({ children, path, onUpload, media, extensions, multiple
               type: "media",
               name: configMedia.name,
               content,
+              onConflict,
             }),
           });
-
-          const data = await requireApiSuccess<any>(
-            response,
-            "Failed to upload file",
-          );
-
+          if (onConflict === "error" && response.status === 409) {
+            const payload = await response.clone().json().catch(() => null);
+            if (typeof payload?.message === "string" && payload.message.includes("already exists")) {
+              throw new FileExistsError(payload.message);
+            }
+          }
+          const data = await requireApiSuccess<any>(response, "Failed to upload file");
           return data.data as FileSaveData;
-        })();
+        };
 
-        await toast.promise(uploadPromise, {
-          loading: t("Uploading {name}", { name: originalFile.name }),
-          success: (savedEntry) => {
-            onUpload?.(savedEntry);
-            if (isConceptBranch(config.branch)) announceSaved();
-            return t("Uploaded {name}", { name: originalFile.name });
-          },
-          error: (error: unknown) => error instanceof Error ? error.message : t("Upload failed"),
-        });
+        const upload = async (onConflict: "error" | "replace" | "rename") => {
+          const toastId = toast.loading(t("Uploading {name}", { name: originalFile.name }));
+          try {
+            const saved = await send(onConflict);
+            toast.success(
+              onConflict === "replace"
+                ? t("Replaced {name}", { name: originalFile.name })
+                : t("Uploaded {name}", { name: originalFile.name }),
+              { id: toastId },
+            );
+            return saved;
+          } catch (error) {
+            // Same name: no red message, the question comes next.
+            if (error instanceof FileExistsError) toast.dismiss(toastId);
+            else toast.error(error instanceof Error ? error.message : t("Upload failed"), { id: toastId });
+            throw error;
+          }
+        };
+
+        let saved: FileSaveData | null = null;
+        if (rememberedChoice === "skip") continue;
+        try {
+          saved = await upload(rememberedChoice === "replace" ? "replace" : rememberedChoice === "keep" ? "rename" : "error");
+        } catch (error) {
+          if (!(error instanceof FileExistsError)) throw error;
+          const { choice, forAll } = await ask(uploadFilename, index < files.length - 1);
+          if (forAll) rememberedChoice = choice;
+          if (choice === "skip") continue;
+          saved = await upload(choice === "replace" ? "replace" : "rename");
+        }
+
+        if (saved) {
+          onUpload?.(saved);
+          if (isConceptBranch(config.branch)) announceSaved();
+        }
+      } catch (error) {
+        // The toast already told what went wrong; go on with the next file.
+        console.error(error);
       }
-    } catch (error) {
-      console.error(error);
     }
-  }, [config, path, configMedia?.name, configMedia?.rename, onUpload, rename]);
+  }, [config, path, configMedia?.name, configMedia?.rename, onUpload, rename, ask]);
 
   const contextValue = useMemo(() => ({
     handleFiles,
@@ -146,6 +216,31 @@ function MediaUploadRoot({ children, path, onUpload, media, extensions, multiple
   return (
     <MediaUploadContext.Provider value={contextValue}>
       {children}
+      <Dialog open={question !== null} onOpenChange={(open) => { if (!open) answer("skip"); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("This photo already exists")}</DialogTitle>
+            <DialogDescription>
+              {t("There is already a file called {name}. What do you want to do?", { name: question?.name ?? "" })}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 text-sm text-muted-foreground">
+            <p>{t("Replace: the new photo takes its place everywhere on your website.")}</p>
+            <p>{t("Keep both: the new photo gets a number behind its name.")}</p>
+          </div>
+          {question?.more && (
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={forAllChecked} onCheckedChange={(checked) => setForAllChecked(checked === true)} />
+              {t("Do the same for the other photos")}
+            </label>
+          )}
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button variant="ghost" onClick={() => answer("skip")}>{t("Skip")}</Button>
+            <Button variant="outline" onClick={() => answer("keep")}>{t("Keep both")}</Button>
+            <Button onClick={() => answer("replace")}>{t("Replace")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </MediaUploadContext.Provider>
   );
 }

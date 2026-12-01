@@ -109,6 +109,51 @@ const newContext = async (browser, options) => {
     expect(!fs.existsSync(path.join(SITE, "public/img/los.jpg")), "los.jpg is niet verwijderd.");
   });
 
+  await step("Nieuwsbericht dupliceren met één klik", async () => {
+    await page.goto(`${BASE}${SITE_PATH}/collection/nieuws`, { timeout: TIMEOUT });
+    const row = page.getByRole("row").filter({ hasText: /kerst/i }).first();
+    await row.waitFor();
+    await row.getByRole("button").last().click();
+    await page.getByRole("menuitem", { name: "Dupliceren" }).click();
+    await page.waitForURL(/\/new\?kopie=/);
+    await page.waitForFunction(() => [...document.querySelectorAll("input")].some((input) => input.value.endsWith("(kopie)")), null, { timeout: 30_000 });
+    await shot(page, "5-dupliceren");
+    await page.getByRole("button", { name: "Opslaan" }).first().click();
+    const dir = path.join(SITE, "content/nieuws");
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline && fs.readdirSync(dir).length < 2) await page.waitForTimeout(500);
+    const files = fs.readdirSync(dir);
+    expect(files.length === 2, `Geen kopie opgeslagen: ${files.join(", ")}`);
+    const copy = JSON.parse(fs.readFileSync(path.join(dir, files.find((name) => name !== "2026-11-14-kerstbrood.json")), "utf8"));
+    expect(String(copy.titel).endsWith("(kopie)"), `De kopie heeft niet de titel met (kopie): ${copy.titel}`);
+  });
+
+  await step("Foto met een naam die al bestaat: kiezen", async () => {
+    await page.goto(`${BASE}${SITE_PATH}/media/default`, { timeout: TIMEOUT });
+    await page.getByText("bloem.jpg", { exact: true }).waitFor();
+    const original = fs.readFileSync(path.join(SITE, "public/img/bloem.jpg"));
+    const upload = async () => {
+      await page.locator("input[type=file]").first().setInputFiles({ name: "bloem.jpg", mimeType: "image/jpeg", buffer: original });
+      await page.getByText("Deze foto bestaat al").waitFor({ timeout: 30_000 });
+    };
+    await upload();
+    await shot(page, "6-foto-bestaat-al");
+    await page.getByRole("button", { name: "Allebei houden" }).click();
+    let deadline = Date.now() + 30_000;
+    while (Date.now() < deadline && !fs.existsSync(path.join(SITE, "public/img/bloem-1.jpg"))) await page.waitForTimeout(500);
+    expect(fs.existsSync(path.join(SITE, "public/img/bloem-1.jpg")), "Allebei houden maakte geen bloem-1.jpg.");
+
+    await upload();
+    await page.getByRole("button", { name: "Vervangen" }).click();
+    await page.getByText("bloem.jpg is vervangen").waitFor({ timeout: 30_000 });
+    expect(!fs.existsSync(path.join(SITE, "public/img/bloem-2.jpg")), "Vervangen maakte toch een nieuwe foto.");
+
+    await upload();
+    await page.getByRole("button", { name: "Overslaan" }).click();
+    await page.waitForTimeout(1500);
+    expect(!fs.existsSync(path.join(SITE, "public/img/bloem-2.jpg")), "Overslaan uploadde toch.");
+  });
+
   console.log("Telefoon");
   const phone = await newContext(browser, { ...devices["iPhone 13"] });
   const mobile = await phone.newPage();

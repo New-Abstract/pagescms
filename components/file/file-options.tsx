@@ -28,6 +28,7 @@ import { toast } from "sonner";
 import { t } from "@/lib/i18n";
 import { ArrowUpRight } from "lucide-react";
 import { FileRename } from "@/components/file/file-rename";
+import Link from "next/link";
 
 export function FileOptions({
   path,
@@ -39,6 +40,7 @@ export function FileOptions({
   portalProps,
   onDelete,
   onRename,
+  duplicateHref,
   children
 }: {
   path: string;
@@ -50,6 +52,8 @@ export function FileOptions({
   portalProps?: any;
   onDelete?: (path: string) => void;
   onRename?: (path: string, newPath: string) => void;
+  /** Webstudio: "Dupliceren" opens a new entry filled with this one. */
+  duplicateHref?: string;
   children: React.ReactNode;
 }) {
   const { config } = useConfig();
@@ -134,6 +138,11 @@ export function FileOptions({
             {children}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" portalProps={portalProps}>
+            {duplicateHref ? (
+              <DropdownMenuItem asChild>
+                <Link href={duplicateHref}>{t("Duplicate")}</Link>
+              </DropdownMenuItem>
+            ) : null}
             {/* Clients never see GitHub. */}
             {builderView ? (
               <DropdownMenuItem asChild>
@@ -145,7 +154,7 @@ export function FileOptions({
             ) : null}
             {(showRename || showDelete)
               ? <>
-                  {builderView ? <DropdownMenuSeparator /> : null}
+                  {builderView || duplicateHref ? <DropdownMenuSeparator /> : null}
                   {showRename &&
                     <DropdownMenuItem onSelect={() => setIsRenameOpen(true)}>
                       {t("Rename")}
