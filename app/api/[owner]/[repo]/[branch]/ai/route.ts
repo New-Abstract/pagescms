@@ -2,6 +2,7 @@ import { type NextRequest } from "next/server";
 import { createHttpError, toErrorResponse } from "@/lib/api-error";
 import { getRepoReadContext } from "@/lib/api-repo-context";
 import {
+  aiAsk,
   aiDescribePhoto,
   aiRewrite,
   aiRoomLeft,
@@ -20,6 +21,7 @@ import {
  * POST { task: "translate", text, language, format }  -> { text }
  * POST { task: "photo", image (data URL), language, context } -> { text }
  * POST { task: "seo", text, languages }               -> { seo: { [lang]: { titel, omschrijving } } }
+ * POST { task: "ask", text, places: string[] }        -> { index } (-1 = nothing fits)
  */
 
 type Params = { params: Promise<{ owner: string; repo: string; branch: string }> };
@@ -69,6 +71,11 @@ export async function POST(request: NextRequest, context: Params) {
         const siteName = str((config?.object as any)?.settings?.name) || repo;
         const seo = await aiSeo(owner, repo, str(body.text), languages, siteName);
         return Response.json({ status: "success", data: { seo } });
+      }
+      case "ask": {
+        const places = Array.isArray(body.places) ? body.places.filter((place: unknown) => typeof place === "string").slice(0, 60) : [];
+        const index = await aiAsk(owner, repo, str(body.text), places);
+        return Response.json({ status: "success", data: { index } });
       }
       default:
         throw createHttpError("Invalid request.", 400);

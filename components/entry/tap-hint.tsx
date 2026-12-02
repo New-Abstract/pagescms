@@ -8,7 +8,7 @@
 
 import { Camera, PencilLine, X } from "lucide-react";
 import { t } from "@/lib/i18n";
-import type { TapMode } from "@/lib/mobile-tasks";
+import type { TapMode } from "@/lib/mobile-setup";
 
 export function TapHint({ mode, onClose }: { mode: TapMode; onClose: () => void }) {
   const Icon = mode === "foto" ? Camera : PencilLine;

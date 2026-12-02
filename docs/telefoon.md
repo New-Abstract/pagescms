@@ -1,0 +1,120 @@
+# Beheer op de telefoon
+
+Op de telefoon ziet elke klant hetzelfde, simpele beheer. Op de computer blijft
+alles zoals het was. Je hoeft per site niets te bouwen: het beheerscherm leest
+`.pages.yml` en zet het zelf goed. Met een paar regels stuur je het bij.
+
+## De drie soorten inhoud
+
+Alles in `content:` hoort bij één van drie soorten:
+
+| Soort | Wat | Hoe de klant het aanpast |
+|---|---|---|
+| **Lijst** | `type: collection`: producten, auto's, nieuws, workshops | Lijst met kaartjes, statusknoppen en schakelaars |
+| **Pagina** | `type: file` met `preview`, of een collectie met "pagina" in de naam | Op de site zelf tikken (stippellijnen) |
+| **Vaste gegevens** | `type: file` zonder preview, of met een naam als "gegevens", "contact", "openingstijden", "algemeen" | Gewoon het formulier |
+
+Een item in een lijst kan ook een eigen pagina op de site hebben: geef de lijst een
+`preview`, dan ziet de klant bij elk item de knop Voorbeeld.
+
+## Onderbalk en startscherm
+
+De onderbalk is altijd **Start / hoofdlijst / Berichten / Meer**. Zonder lijst wordt de
+tweede knop **Website** (de hoofdpagina, klaar om op te tikken). Berichten staat er
+alleen als de site formulieren heeft.
+
+Op Start staan een grote knop (wat de klant het vaakst doet), **Let op** (nieuwe
+berichten, items zonder verplicht veld zoals een prijs), **Snel naar** (max. 3) en
+**Kun je iets niet vinden? Zeg het maar**.
+
+Zonder instellingen kiest het beheerscherm zelf: de eerste lijst wordt de tweede knop
+en de grote knop ("Nieuw in ..."). Zelf kiezen:
+
+```yaml
+mobile:
+  tab: occasions        # de tweede knop in de onderbalk
+  main: occasions       # de grote knop op Start (een lijst = "nieuwe toevoegen")
+  quick: [openingstijden, contact]   # max. 3 onder "Snel naar"
+```
+
+Per onderdeel in `content:`:
+
+- `mobile: false` verbergt het op de telefoon (op de computer blijft het).
+- `mobile: "Auto te koop zetten"` zet het onder Snel naar met die tekst op de grote knop
+  als het de `main` is.
+
+## Lijsten op de telefoon
+
+Velden in een lijst kunnen deze sleutels krijgen:
+
+```yaml
+fields:
+  - name: status
+    type: select
+    status: true                 # statusknoppen op het kaartje (max. 3-4 keuzes)
+    options:
+      values: [Te koop, Gereserveerd, Verkocht]
+  - name: homepage
+    type: boolean
+    label: Op de homepage
+    quick: true                  # schakelaar op het kaartje
+  - name: uitgelicht
+    type: boolean
+    label: Uitgelicht
+    only_one: true               # maar één item tegelijk; de andere gaan vanzelf uit
+  - name: prijs
+    type: number
+    unit: "€"                    # op het kaartje: € 12.500 (km, pk e.d. komen erachter)
+```
+
+- De **laatste** statuskeuze (bijv. Verkocht) zet alle schakelaars uit en laat de knop
+  **Verwijderen** zien, met "Weet je het zeker?". Verwijderd is terug te zetten via
+  Meer → Wat is er veranderd.
+- Een item in de laatste status blijft gewoon te bewerken.
+- Het eerste en laatste statuswoord worden filters boven de lijst ("Te koop 12").
+
+## Fotovakken met namen
+
+```yaml
+- name: fotos
+  type: image
+  options: { multiple: true }
+  slots: [Hoofdfoto, Voor, Achter, Interieur, Dashboard, Kofferbak]
+```
+
+De klant ziet een vak per naam; een leeg vak is gestippeld met een +. De foto's vullen
+de vakken op volgorde. Meer foto's dan vakken mag (die heten "Extra foto").
+
+## Kenteken opzoeken (RDW)
+
+Gratis, zonder AI, zonder sleutel. Het kentekenveld krijgt `rdw: kenteken`, de velden
+die ingevuld moeten worden krijgen hun RDW-naam:
+
+```yaml
+- { name: kenteken, type: string, rdw: kenteken }
+- { name: merk, type: string, rdw: merk }
+- { name: model, type: string, rdw: model }
+- { name: bouwjaar, type: number, rdw: bouwjaar }
+- { name: brandstof, type: select, rdw: brandstof, options: { values: [Benzine, Diesel, Elektriciteit, Hybride] } }
+- { name: kleur, type: string, rdw: kleur }
+- { name: apk, type: date, rdw: apk }
+- { name: vermogen, type: number, rdw: vermogen, unit: pk }
+```
+
+Ook: `carrosserie`, `deuren`, `zitplaatsen`, `cilinderinhoud`, `gewicht`. Alleen velden
+op het hoogste niveau. Alleen **lege** velden worden ingevuld: wat de klant zelf typte
+blijft staan, en alles blijft aan te passen. De browser vraagt het direct aan de RDW
+(opendata.rdw.nl), dus het kost op de server niets.
+
+## "Zeg het maar"
+
+De klant typt wat hij wil ("openingstijden met kerst"). Eerst zoekt het beheerscherm
+zelf in de namen van alles wat de klant mag aanpassen. Alleen als dat niets duidelijks
+oplevert, kiest de gratis AI-hulp de beste plek (telt mee in dezelfde gratis
+daglimiet als de schrijfhulp). Het laat alleen zien **waar** het staat;
+er verandert niets tot de klant het zelf aanpast.
+
+## Rechten
+
+Wat een klant niet mag aanpassen, ziet hij ook niet: niet in de onderbalk, niet onder
+Meer en niet in "Zeg het maar".

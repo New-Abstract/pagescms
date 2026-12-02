@@ -9,7 +9,7 @@ Hij doet wat een klant elke dag doet, en wordt rood als dat stuk is:
 4. Een losse foto verwijderen werkt
 5. Een nieuwsbericht dupliceren (titel krijgt "(kopie)", wordt een nieuw bestand)
 6. Een foto uploaden met een naam die al bestaat: Allebei houden, Vervangen, Overslaan
-7. Telefoon: startscherm met de dagelijkse klussen, past op het scherm
+7. Telefoon: startscherm met grote knop, onderbalk en "Zeg het maar"; Meer en de lijst passen op het scherm
 8. Telefoon: bewerken met de balk Bewerken / Voorbeeld / Opslaan
 9. De bezoekersteller van de websites antwoordt
 10. De kit voor de klantsites (`/kit/v1/...`) wordt geserveerd

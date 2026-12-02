@@ -408,6 +408,24 @@ const generateFieldObjectSchema = (
           })
           .optional()
           .nullable(),
+        // Webstudio phone: switch (boolean) or status buttons (select) right in the list.
+        quick: z.boolean({ message: "'quick' must be a boolean." }).optional().nullable(),
+        // Webstudio phone: this select is the item's status (Te koop / Gereserveerd / Verkocht).
+        // The last option may delete the item.
+        status: z.boolean({ message: "'status' must be a boolean." }).optional().nullable(),
+        // Webstudio: only one item in the list can have this switch on (the cut-out car).
+        only_one: z.boolean({ message: "'only_one' must be a boolean." }).optional().nullable(),
+        // Webstudio: shown after a number ("km", "pk", "€").
+        unit: z.string({ message: "'unit' must be a short text." }).max(12).optional().nullable(),
+        // Webstudio phone: heading this field is grouped under in the overview.
+        group: z.string({ message: "'group' must be a short text." }).max(40).optional().nullable(),
+        // Webstudio: filled in from the Dutch vehicle register (RDW) by licence plate.
+        // On the plate field: "kenteken"; on other fields: what to take (merk, model, bouwjaar...).
+        rdw: z.enum(["kenteken", "merk", "model", "bouwjaar", "brandstof", "kleur", "carrosserie", "deuren", "zitplaatsen", "apk", "vermogen", "cilinderinhoud", "gewicht"], {
+          message: "'rdw' must be kenteken, merk, model, bouwjaar, brandstof, kleur, carrosserie, deuren, zitplaatsen, apk, vermogen, cilinderinhoud or gewicht.",
+        }).optional().nullable(),
+        // Webstudio phone: names of the photo spots of an image list (Hoofdfoto, Voor, Achter...).
+        slots: z.array(z.string().min(1).max(30), { message: "'slots' must be a list of short names." }).max(20).optional().nullable(),
         // Rarely changed (hide, schedule, anchor name): tucked away under "More options".
         advanced: z
           .boolean({
@@ -854,6 +872,19 @@ const ConfigSchema = z
       .array(ActionSchema, {
         message: "'actions' must be an array of action definitions.",
       })
+      .optional(),
+    // Webstudio phone: which list is the second tab, what the big button on Start does,
+    // and which settings files are under "Snel naar". See docs/telefoon.md.
+    mobile: z
+      .object(
+        {
+          tab: z.string({ message: "'mobile.tab' must be the name of a list." }).optional(),
+          main: z.string({ message: "'mobile.main' must be the name of a content item." }).optional(),
+          quick: z.array(z.string(), { message: "'mobile.quick' must be a list of content names." }).max(3, { message: "'mobile.quick' can have at most 3 items." }).optional(),
+        },
+        { message: "'mobile' must be an object with tab, main and quick." },
+      )
+      .strict()
       .optional(),
     // Webstudio: file where renamed/deleted pages are noted for redirects, see lib/redirects.ts.
     redirects: z.string({ message: "'redirects' must be the path of a JSON file." }).optional(),

@@ -33,6 +33,8 @@ import { requireApiSuccess } from "@/lib/api-client";
 import { EmptyCreate } from "@/components/empty-create";
 import { FileOptions } from "@/components/file/file-options";
 import { CollectionTable } from "./collection-table";
+import { MobileList } from "./mobile-list";
+import { getListFieldsForPhone } from "@/lib/mobile-setup";
 import { FolderCreate } from "@/components/folder-create";
 import { resolveContentOperations } from "@/lib/operations";
 import { useRepoHeader } from "@/components/repo/repo-header-context";
@@ -260,8 +262,11 @@ export function Collection({ name, path }: { name: string; path?: string }) {
   const requestedFieldPaths = useMemo(() => {
     const paths = new Set<string>(["name", "path", primaryField]);
     viewFields.forEach((item: any) => paths.add(item.path));
+    // Webstudio phone: status, switches and a photo for the cards.
+    const phone = getListFieldsForPhone(schema);
+    [phone.status, phone.image, ...phone.switches].forEach((field: any) => { if (field) paths.add(field.name); });
     return Array.from(paths);
-  }, [primaryField, viewFields]);
+  }, [primaryField, viewFields, schema]);
 
   const handleTableSearchChange = useCallback((value: string) => {
     setTableSearch(value);
@@ -1025,6 +1030,19 @@ export function Collection({ name, path }: { name: string; path?: string }) {
       </Empty>
     </div>
   ) : (
+    <>
+    {schema.view?.layout !== "tree" && (
+      <MobileList
+        className="md:hidden"
+        name={name}
+        schema={schema}
+        entries={data as any}
+        primaryField={primaryField}
+        viewPaths={viewFields.map((item: any) => item.path)}
+        canDelete={canDelete}
+      />
+    )}
+    <div className={schema.view?.layout !== "tree" ? "hidden md:block" : undefined}>
     <CollectionTable
       columns={columns}
       data={data}
@@ -1037,6 +1055,8 @@ export function Collection({ name, path }: { name: string; path?: string }) {
       isTree={schema.view?.layout === "tree"}
       primaryField={primaryField}
     />
+    </div>
+    </>
   );
 
   return <div className="min-w-0 flex flex-col space-y-6">{contentNode}</div>;

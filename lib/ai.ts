@@ -433,3 +433,24 @@ export const aiSeo = async (owner: string, repo: string, pageText: string, langu
     throw createHttpError("The writing help gave an unclear answer. Try again.", 502);
   }
 };
+
+/**
+ * "Zeg het maar" on the phone: which place in the CMS fits what the client
+ * says? Gets a numbered list of places (built from the client's own config,
+ * so only what they may change) and answers with one number. Never changes
+ * anything: the client opens the screen and changes it themselves.
+ */
+export const aiAsk = async (owner: string, repo: string, question: string, places: string[]) => {
+  const text = question.trim().slice(0, 300);
+  if (!text) throw createHttpError("There is no question yet.", 400);
+  const list = places.slice(0, 60).map((place, index) => `${index + 1}. ${place.slice(0, 200)}`).join("\n");
+  const answer = await run(owner, repo, [
+    {
+      role: "system",
+      content: "You help a small business owner find where to change something in the admin of their website. Below is a numbered list of places, each with the details that can be changed there. Answer with only the number of the place that fits best, or 0 if none fits.",
+    },
+    { role: "user", content: `Places:\n${list}\n\nWhat they want: ${text}` },
+  ], 10);
+  const number = Number.parseInt(answer.match(/\d+/)?.[0] ?? "0", 10);
+  return Number.isFinite(number) && number >= 1 && number <= places.length ? number - 1 : -1;
+};

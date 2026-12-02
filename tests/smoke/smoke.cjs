@@ -162,11 +162,27 @@ const newContext = async (browser, options) => {
 
   await step("Telefoon: startscherm met de dagelijkse klussen", async () => {
     await mobile.goto(`${BASE}${SITE_PATH}/start`, { timeout: TIMEOUT });
-    await mobile.getByText(/Tekst of prijs aanpassen/).first().waitFor();
-    await mobile.getByText(/Foto vervangen/).first().waitFor();
+    // Grote knop (eerste lijst = Nieuws), onderbalk met Meer, en de hulp "Zeg het maar".
+    await mobile.getByRole("link", { name: /Nieuw in Nieuws/ }).first().waitFor();
+    await mobile.locator('[data-tour="tabbar"]').getByText("Meer", { exact: true }).waitFor();
+    await mobile.getByRole("button", { name: /Zeg het maar/ }).click();
+    await mobile.getByPlaceholder(/openingstijden/).fill("nieuws");
+    await mobile.keyboard.press("Enter");
+    await mobile.getByText(/^(Hier staat het|Waarschijnlijk staat het hier)$/).waitFor();
+    await mobile.keyboard.press("Escape");
     const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(!overflow, "Het startscherm is breder dan de telefoon.");
     await shot(mobile, "4-telefoon-start");
+  });
+
+  await step("Telefoon: Meer en de lijst passen op het scherm", async () => {
+    await mobile.goto(`${BASE}${SITE_PATH}/meer`, { timeout: TIMEOUT });
+    await mobile.getByRole("heading", { name: "Jouw website" }).or(mobile.getByRole("heading", { name: "Pagina's" })).first().waitFor();
+    await mobile.goto(`${BASE}${SITE_PATH}/collection/nieuws`, { timeout: TIMEOUT });
+    await mobile.waitForTimeout(1500);
+    const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(!overflow, "De lijst is breder dan de telefoon.");
+    await shot(mobile, "4b-telefoon-lijst");
   });
 
   await step("Telefoon: bewerken opent met de balk Bewerken / Voorbeeld / Opslaan", async () => {

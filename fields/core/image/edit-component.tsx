@@ -6,7 +6,7 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { MediaUpload } from "@/components/media/media-upload";
 import { MediaDialog } from "@/components/media/media-dialog";
-import { Upload, FolderOpen, ArrowUpRight, Trash2, Camera, ImageUp } from "lucide-react";
+import { Upload, FolderOpen, ArrowUpRight, Trash2, Camera, ImageUp, Plus } from "lucide-react";
 import { useConfig } from "@/contexts/config-context";
 import { normalizeMediaPath, normalizePath } from "@/lib/utils/file";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
@@ -204,6 +204,9 @@ const EditComponent = forwardRef((props: EditorProps, ref: React.Ref<HTMLInputEl
     ? options.multiple.max
     : isMultiple ? undefined : 1;
   const remainingSlots = (maxFiles ?? Infinity) - files.length;
+  const slots: string[] = isMultiple && Array.isArray((field as any).slots)
+    ? ((field as any).slots as unknown[]).filter((label): label is string => typeof label === "string").slice(0, 20)
+    : [];
 
   // The value can also change from outside, e.g. a photo replaced straight
   // in the preview. Then show that photo here too.
@@ -311,6 +314,54 @@ const EditComponent = forwardRef((props: EditorProps, ref: React.Ref<HTMLInputEl
       disabled={isReadonly}
     >
       <MediaUpload.DropZone>
+        {slots.length > 0 ? (
+          // Named photo slots (field.slots): Hoofdfoto, Voor, Achter... The
+          // photos fill the slots in order; an empty slot shows where the
+          // next photo goes.
+          <div className="grid max-w-xl grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2">
+            {slots.map((label, index) => {
+              const file = files[index];
+              if (file) {
+                return (
+                  <div key={file.id} className="space-y-1">
+                    <div className="relative aspect-square" title={file.path}>
+                      <Thumbnail name={mediaConfig.name} path={file.path} className="size-full rounded-lg" />
+                      <ImageTeaser file={file.path} config={config} onRemove={isReadonly ? undefined : () => handleRemove(file.id)} />
+                    </div>
+                    <p className="truncate text-sm font-medium">{label}</p>
+                  </div>
+                );
+              }
+              const next = index === files.length && !isReadonly;
+              const box = (
+                <span
+                  className={`flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed text-sm ${next ? "border-primary/60 text-primary active:bg-accent" : "text-muted-foreground/60"}`}
+                >
+                  <Plus className="size-6" />
+                </span>
+              );
+              return (
+                <div key={`slot-${index}`} className="space-y-1">
+                  {next ? (
+                    <MediaUpload.Trigger>
+                      <button type="button" className="block w-full" aria-label={t("Add photo: {label}", { label })}>{box}</button>
+                    </MediaUpload.Trigger>
+                  ) : box}
+                  <p className={`truncate text-sm ${next ? "font-medium" : "text-muted-foreground"}`}>{label}</p>
+                </div>
+              );
+            })}
+            {files.slice(slots.length).map((file) => (
+              <div key={file.id} className="space-y-1">
+                <div className="relative aspect-square" title={file.path}>
+                  <Thumbnail name={mediaConfig.name} path={file.path} className="size-full rounded-lg" />
+                  <ImageTeaser file={file.path} config={config} onRemove={isReadonly ? undefined : () => handleRemove(file.id)} />
+                </div>
+                <p className="truncate text-sm text-muted-foreground">{t("Extra photo")}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
         <div className="space-y-2">
           {files.length > 0 && (
             isMultiple ? (
@@ -380,6 +431,7 @@ const EditComponent = forwardRef((props: EditorProps, ref: React.Ref<HTMLInputEl
             </div>
           )}
         </div>
+        )}
       </MediaUpload.DropZone>
     </MediaUpload>
   );
