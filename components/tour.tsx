@@ -28,6 +28,7 @@ import { useIsBuilderView } from "@/lib/client-view";
 import { uiLanguage } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { isPhoneScreen } from "@/hooks/use-phone";
 
 type TourName = "start" | "bewerken";
 
@@ -251,7 +252,7 @@ const findTarget = (step: Step): Element | null => {
   return null;
 };
 
-const isPhone = () => window.matchMedia("(max-width: 639px)").matches;
+const isPhone = isPhoneScreen;
 
 type Rect = { top: number; left: number; width: number; height: number };
 const PAD = 6;

@@ -28,16 +28,11 @@ import {
 } from "@/lib/utils/file";
 import type { ApiSuccess, EntryData, EntryHistoryItem } from "@/types/api";
 import { EntryForm, type EntryFormApi } from "./entry-form";
+import { usePreviewEditing } from "./use-preview-editing";
+import { isWideScreen } from "@/hooks/use-phone";
 import { EntryPreview, getPreviewUrl, type PreviewMedia } from "./entry-preview";
 import { selectInForm, type PreviewSelection } from "@/lib/preview-select";
-import {
-  buildEditMap,
-  findFieldAtPath,
-  newListItem,
-  parsePreviewBlockAction,
-  parsePreviewEdit,
-  patchRichLeaf,
-} from "@/lib/preview-edit";
+import { findFieldAtPath } from "@/lib/preview-edit";
 import {
   Dialog,
   DialogContent,
@@ -322,6 +317,28 @@ export function Entry({
   // Click-to-edit: something was clicked in the preview.
   // A photo tapped in the preview: replace it right there.
   const [previewPhoto, setPreviewPhoto] = useState<{ field: Field; path: string; current: string } | null>(null);
+  const {
+    editMap,
+    editMapRef,
+    registerChange,
+    handlePreviewEdit,
+    handlePreviewPhoto,
+    addBlock,
+    setAddBlock,
+    insertItem,
+    handlePreviewBlock,
+  } = usePreviewEditing({
+    entryFields,
+    previewUrl,
+    previewValues,
+    schemaList: schema?.list,
+    formApiRef,
+    changeVersionRef,
+    setHasRegisteredChanges,
+    setTapHint,
+    setIsPreviewOpenMobile,
+    setPreviewPhoto,
+  });
   const handlePreviewSelect = useCallback(async (selection: PreviewSelection) => {
     setTapHint(null);
     const currentEntry = schema?.name ?? name;
@@ -372,146 +389,8 @@ export function Entry({
     if (!form) return;
     const found = await selectInForm(form, selection);
     if (!found) toast.info(t("This part can't be changed here."));
-  }, [config.branch, config.object, config.owner, config.repo, entryFields, name, router, schema?.name]);
+  }, [config.branch, config.object, config.owner, config.repo, editMapRef, entryFields, name, router, schema?.name]);
 
-  // Editing straight in the preview: typing in a text, and adding, moving,
-  // copying or removing blocks. The preview only says what changed; the form
-  // stays the one place that holds the values, so Save works as always.
-  const editMap = useMemo(() => {
-    if (!previewUrl || schema?.list === true || !previewValues) return null;
-    return buildEditMap(entryFields as Field[], previewValues);
-  }, [entryFields, previewUrl, previewValues, schema?.list]);
-  const editMapRef = useRef(editMap);
-  editMapRef.current = editMap;
-  const registerChange = useCallback(() => {
-    changeVersionRef.current += 1;
-    setHasRegisteredChanges(true);
-  }, []);
-  const handlePreviewEdit = useCallback((data: unknown) => {
-    setTapHint(null);
-    const api = formApiRef.current;
-    const map = editMapRef.current;
-    if (!api || !map) return;
-    const edit = parsePreviewEdit(data, map);
-    if (!edit) return;
-    if ("leaf" in edit) {
-      const current = api.getValues(edit.field);
-      if (typeof current !== "string") return;
-      const next = patchRichLeaf(current, edit.leaf, edit.texts);
-      if (next === null || next === current) return;
-      api.setValue(edit.field, next);
-    } else {
-      if (api.getValues(edit.field) === edit.value) return;
-      api.setValue(edit.field, edit.value);
-    }
-    registerChange();
-  }, [registerChange]);
-
-  const handlePreviewPhoto = useCallback((path: string, chosen: string) => {
-    const api = formApiRef.current;
-    setPreviewPhoto(null);
-    if (!api) return;
-    const before = api.getValues(path);
-    if (before === chosen) return;
-    api.setValue(path, chosen);
-    registerChange();
-    toast.success(t("Photo replaced."), {
-      action: {
-        label: t("Undo"),
-        onClick: () => {
-          formApiRef.current?.setValue(path, before);
-          registerChange();
-        },
-      },
-      duration: 8000,
-    });
-  }, [registerChange]);
-
-  const [addBlock, setAddBlock] = useState<{ list: string; index: number; label: string; blocks: { name: string; label: string }[] } | null>(null);
-  const openNewItem = useCallback(async (path: string) => {
-    // Show the new block in the form, so it can be filled in. On a phone the
-    // preview closes for that; an empty block has nothing to show yet.
-    await new Promise((resolve) => setTimeout(resolve, 120));
-    if (!isWideScreen()) {
-      setIsPreviewOpenMobile(false);
-      toast.success(t("Fill it in here. Then tap Preview to see it on your website."), { duration: 5000 });
-    }
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    const form = document.getElementById("entry-form");
-    if (form) await selectInForm(form, { path });
-  }, []);
-  const insertItem = useCallback(async (list: string, index: number, blockName?: string) => {
-    const api = formApiRef.current;
-    if (!api) return;
-    await api.syncEditors();
-    const values = api.getValues(list);
-    const field = findFieldAtPath(entryFields as Field[], (api.getValues() as Record<string, unknown>) || {}, list);
-    if (!Array.isArray(values) || !field) return;
-    const item = newListItem(field, blockName, initializeState);
-    if (!item) return;
-    const next = [...values];
-    next.splice(index, 0, item);
-    api.setValue(list, next);
-    registerChange();
-    void openNewItem(`${list}.${index}`);
-  }, [entryFields, openNewItem, registerChange]);
-
-  const handlePreviewBlock = useCallback(async (data: unknown) => {
-    const api = formApiRef.current;
-    const map = editMapRef.current;
-    if (!api || !map) return;
-    const action = parsePreviewBlockAction(data, map);
-    if (!action) return;
-    const item = map.items[action.path];
-    const list = map.lists[item.list];
-    if (!list) return;
-    await api.syncEditors();
-    const values = api.getValues(item.list);
-    if (!Array.isArray(values) || values.length !== list.count) return;
-    if (action.action === "add") {
-      if (!list.canAdd) return;
-      if (list.blocks && list.blocks.length === 0) return;
-      if (list.blocks && list.blocks.length > 1) {
-        setAddBlock({ list: item.list, index: item.index + 1, label: list.label, blocks: list.blocks });
-      } else {
-        await insertItem(item.list, item.index + 1, list.blocks?.[0]?.name);
-      }
-      return;
-    }
-    if (action.action === "copy") {
-      if (!list.canAdd || item.once) return;
-      const next = [...values];
-      next.splice(item.index + 1, 0, JSON.parse(JSON.stringify(values[item.index])));
-      api.setValue(item.list, next);
-      registerChange();
-      return;
-    }
-    if (action.action === "remove") {
-      if (!list.canRemove) return;
-      const before = values;
-      api.setValue(item.list, values.filter((_, index) => index !== item.index));
-      registerChange();
-      toast.success(t("\"{label}\" removed.", { label: item.label }), {
-        action: {
-          label: t("Undo"),
-          onClick: () => {
-            formApiRef.current?.setValue(item.list, before);
-            registerChange();
-          },
-        },
-        duration: 8000,
-      });
-      return;
-    }
-    if (action.action === "move" && action.to) {
-      const to = map.items[action.to].index;
-      const next = [...values];
-      const [moved] = next.splice(item.index, 1);
-      next.splice(to, 0, moved);
-      api.setValue(item.list, next);
-      registerChange();
-    }
-  }, [insertItem, registerChange]);
   const previewData = useMemo(() => {
     if (!previewUrl || !previewValues) return null;
     try {
@@ -1457,5 +1336,3 @@ export function Entry({
   );
 };
 
-// Wide enough for the form and the preview side by side (Tailwind's xl).
-const isWideScreen = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches;
