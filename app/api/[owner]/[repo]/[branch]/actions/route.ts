@@ -349,6 +349,9 @@ export async function POST(
     const sessionResult = await requireApiUserSession();
     if ("response" in sessionResult) return sessionResult.response;
     const user = sessionResult.user;
+    // Webstudio: the workflow name comes from the browser, so a client could
+    // start any workflow in their repo. Only builders may run actions.
+    if (!hasGithubIdentity(user)) throw createHttpError("Only the website builder can run actions.", 403);
 
     const { token } = await getToken(user, params.owner, params.repo, true);
     const octokit = createOctokitInstance(token);

@@ -565,6 +565,9 @@ export function Collection({ name, path }: { name: string; path?: string }) {
                 canRename={canRename}
                 onDelete={handleDelete}
                 onRename={handleRename}
+                duplicateHref={canCreate
+                  ? `/${config.owner}/${config.repo}/${encodeURIComponent(config.branch)}/collection/${encodeURIComponent(name)}/new?kopie=${encodeURIComponent(row.original.path)}${row.original.parentPath ? `&parent=${encodeURIComponent(row.original.parentPath)}` : ""}`
+                  : undefined}
               >
                 <Button variant="outline" size="icon-sm">
                   <EllipsisVertical />

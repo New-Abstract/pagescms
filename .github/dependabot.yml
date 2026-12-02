@@ -1,0 +1,16 @@
+# Webstudio: GitHub checks the CMS parts for known security problems and opens
+# at most one bundled update PR per month (merge only when the Rooktest is green).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      kleine-updates:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

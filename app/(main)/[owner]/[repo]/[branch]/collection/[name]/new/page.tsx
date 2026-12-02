@@ -24,6 +24,8 @@ export default function Page({
   if (!config) throw new Error("Configuration not found.");
   const searchParams = useSearchParams();
   const parent = searchParams.get("parent") || undefined;
+  // Webstudio: ?kopie=<path> starts the new entry as a copy of that one.
+  const copyFrom = searchParams.get("kopie") || undefined;
   const schemaName = decodeURIComponent(resolvedParams.name);
   const schema = getSchemaByName(config.object, schemaName);
   const displayName = schema?.label || schema?.name || schemaName;
@@ -34,7 +36,7 @@ export default function Page({
       <DocumentTitle
         title={formatRepoBranchTitle(`${newTitle} | ${displayName}`, config.owner, config.repo, config.branch)}
       />
-      <Entry name={schemaName} title={newTitle} parent={parent}/>
+      <Entry name={schemaName} title={copyFrom ? t("Copy") : newTitle} parent={parent} copyFrom={copyFrom} key={copyFrom ?? "new"}/>
     </>
   );
 }

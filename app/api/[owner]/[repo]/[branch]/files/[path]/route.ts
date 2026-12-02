@@ -46,7 +46,13 @@ export async function POST(
     if (!config && normalizedPath !== ".pages.yml") throw new Error(`Configuration not found for ${params.owner}/${params.repo}/${params.branch}.`);
 
     const data: any = await request.json();
-    const onConflict = data.onConflict === "error" ? "error" : "rename";
+    // Webstudio: "replace" (only for photos and files) overwrites a file with the
+    // same name, after the client chose "Vervangen" in the upload question.
+    const onConflict = data.onConflict === "error"
+      ? "error"
+      : data.onConflict === "replace" && data.type === "media"
+        ? "replace"
+        : "rename";
 
     let contentBase64;
     let schema;
@@ -256,7 +262,7 @@ export async function POST(
         params.repo,
         params.branch,
         {
-          type: data.sha ? 'modify' : 'add',
+          type: data.sha || (response as { replaced?: boolean }).replaced ? 'modify' : 'add',
           path: response.data.content.path!,
           sha: response.data.content.sha!,
           content: Buffer.from(contentBase64, 'base64').toString('utf-8'),
@@ -323,7 +329,7 @@ const githubSaveFile = async (
     templatesOverride?: Record<string, string>;
     contentName?: string;
     user?: string;
-    onConflict?: "rename" | "error";
+    onConflict?: "rename" | "error" | "replace";
     committer?: { name: string; email: string };
   },
 ) => {
@@ -389,6 +395,37 @@ const githubSaveFile = async (
     if (error.status === 422 && !sha) {
       if (options?.onConflict === "error") {
         throw createHttpError(`File \"${path}\" already exists.`, 409);
+      }
+
+      if (options?.onConflict === "replace") {
+        const { data: existing } = await octokit.rest.repos.getContent({ owner, repo, path, ref: branch });
+        if (Array.isArray(existing) || !existing.sha) throw error;
+        const response = await octokit.rest.repos.createOrUpdateFileContents({
+          owner,
+          repo,
+          path,
+          message: resolveCommitMessage({
+            configObject: options?.configObject,
+            templatesOverride: options?.templatesOverride,
+            action: "update",
+            tokens: buildCommitTokens({
+              action: "update",
+              owner,
+              repo,
+              branch,
+              path,
+              contentName: options?.contentName,
+              user: options?.user,
+              userName: options?.committer?.name,
+              userEmail: options?.committer?.email,
+            }),
+          }),
+          content: contentBase64,
+          branch,
+          sha: existing.sha,
+          committer: options?.committer,
+        });
+        return Object.assign(response, { replaced: true as const });
       }
 
       // Get directory contents to find next available name

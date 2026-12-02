@@ -2,6 +2,7 @@ import { and, eq, like, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { accountTable, collaboratorTable, sessionTable, userTable } from "@/db/schema";
 import { createOctokitInstance } from "@/lib/utils/octokit";
+import { decryptToken } from "@/lib/github-account";
 
 const isLegacyEmail = (email: string | null | undefined) => {
   return typeof email === "string" && email.toLowerCase().endsWith("@local.invalid");
@@ -134,7 +135,9 @@ const repairLegacyGithubStubOnGithubSignIn = async (userId: string) => {
   if (isLegacyEmail(signedInUser.email)) {
     if (!signedInGithubAccount.accessToken) return;
 
-    const githubProfile = await getVerifiedGithubProfile(signedInGithubAccount.accessToken);
+    const plainToken = await decryptToken(signedInGithubAccount.accessToken);
+    if (!plainToken) return;
+    const githubProfile = await getVerifiedGithubProfile(plainToken);
     if (!githubProfile) return;
     if (signedInGithubAccount.accountId !== githubProfile.githubId) {
       console.warn("[auth] legacy github stub repair skipped due to mismatched github profile", {

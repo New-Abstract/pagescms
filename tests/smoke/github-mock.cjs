@@ -109,6 +109,8 @@ const route = async (method, url, body, accept = "") => {
     if (method === "PUT") {
       const buffer = Buffer.from(body.content || "", "base64");
       if (exists(file) && !isDir(file) && body.sha && body.sha !== blobSha(fs.readFileSync(abs(file)))) return json({ message: "is at x but expected y" }, 409);
+      // Like GitHub: a new file (no sha) with a name that is already taken.
+      if (exists(file) && !isDir(file) && !body.sha) return json({ message: "Invalid request.\n\n\"sha\" wasn't supplied." }, 422);
       fs.mkdirSync(path.dirname(abs(file)), { recursive: true });
       fs.writeFileSync(abs(file), buffer);
       const sha = bump();
