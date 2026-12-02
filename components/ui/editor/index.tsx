@@ -1,12 +1,11 @@
 import { type HTMLAttributes, useEffect, useRef, useState } from "react";
-import { mergeAttributes, type Editor as TiptapEditor } from "@tiptap/core";
+import { type Editor as TiptapEditor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
-import Image from "@tiptap/extension-image";
 import { Table } from "@tiptap/extension-table";
 import TableRow from "@tiptap/extension-table-row";
 import TableHeader from "@tiptap/extension-table-header";
@@ -35,9 +34,10 @@ import {
 import { cn } from "@/lib/utils";
 import SlashCommands from "./slash-command/commands";
 import { SimpleToolbar, type SimpleToolbarItem } from "./simple-toolbar";
+import { LinkableImage, UploadableImage, toUploadableAttrs, type UploadableImageAttrs } from "./image-extensions";
+import { normalizeMarkdownTables } from "./markdown-tables";
 import type { SitePage } from "@/lib/site-pages";
 import {
-  PHOTO_PLACES,
   SiteAlign,
   SiteLink,
   SiteRule,
@@ -74,62 +74,6 @@ export type ImageUploadHandler = (
 
 const DEFAULT_MAX_IMAGE_BYTES = 1_000_000;
 const UPLOADED_IMAGE_PRELOAD_TIMEOUT_MS = 8_000;
-const MARKDOWN_TABLE_ROW_PATTERN = /^\s*\|.*\|\s*$/;
-const MARKDOWN_TABLE_DELIMITER_CELL_PATTERN = /^:?-{3,}:?$/;
-const TABLE_CELL_NBSP_PATTERN = /^(?:&nbsp;|\u00A0)+$/i;
-const UploadableImage = Image.extend({
-  addAttributes() {
-    return {
-      ...this.parent?.(),
-      uploadId: {
-        default: null,
-        parseHTML: (element: HTMLElement) => element.getAttribute("data-upload-id"),
-        renderHTML: (attributes: { uploadId?: string | null }) =>
-          attributes.uploadId ? { "data-upload-id": attributes.uploadId } : {},
-      },
-      uploading: {
-        default: false,
-        parseHTML: (element: HTMLElement) => element.getAttribute("data-uploading") === "true",
-        renderHTML: (attributes: { uploading?: boolean }) =>
-          attributes.uploading ? { "data-uploading": "true" } : {},
-      },
-      uploadError: {
-        default: null,
-        parseHTML: (element: HTMLElement) => element.getAttribute("data-upload-error"),
-        renderHTML: (attributes: { uploadError?: string | null }) =>
-          attributes.uploadError ? { "data-upload-error": attributes.uploadError } : {},
-      },
-    };
-  },
-});
-
-// Simple mode: a photo in the text can link somewhere as a whole: <a href="..."><img></a>.
-const LinkableImage = UploadableImage.extend({
-  addAttributes() {
-    return {
-      ...this.parent?.(),
-      href: {
-        default: null,
-        parseHTML: (element: HTMLElement) => element.closest("a")?.getAttribute("href") ?? null,
-        renderHTML: () => ({}),
-      },
-      // Next to the text (left/right), small in the middle, or full width (null).
-      place: {
-        default: null,
-        parseHTML: (element: HTMLElement) =>
-          PHOTO_PLACES.find((name) => element.classList.contains(name)) ?? null,
-        renderHTML: (attributes: { place?: string | null }) =>
-          attributes.place && (PHOTO_PLACES as readonly string[]).includes(attributes.place)
-            ? { class: attributes.place }
-            : {},
-      },
-    };
-  },
-  renderHTML({ node, HTMLAttributes }) {
-    const img = ["img", mergeAttributes(this.options.HTMLAttributes, HTMLAttributes)] as const;
-    return node.attrs.href ? ["a", { href: node.attrs.href }, img] : img;
-  },
-});
 
 export type EditorProps = {
   value?: string;
@@ -222,66 +166,6 @@ const defaultActiveState: ActiveState = {
   link: false,
 };
 
-type UploadableImageAttrs = {
-  src?: unknown;
-  alt?: unknown;
-  title?: unknown;
-  uploadId?: unknown;
-  uploading?: unknown;
-  uploadError?: unknown;
-  [key: string]: unknown;
-};
-
-const toUploadableAttrs = (attrs: unknown): UploadableImageAttrs => {
-  if (!attrs || typeof attrs !== "object") return {};
-  return attrs as UploadableImageAttrs;
-};
-
-const splitMarkdownTableCells = (line: string): string[] => {
-  const trimmed = line.trim();
-  if (trimmed.length < 2 || !trimmed.startsWith("|") || !trimmed.endsWith("|")) return [];
-
-  const row = trimmed.slice(1, -1);
-  const cells: string[] = [];
-  let start = 0;
-
-  for (let index = 0; index < row.length; index += 1) {
-    if (row[index] !== "|") continue;
-
-    let slashCount = 0;
-    for (let slashIndex = index - 1; slashIndex >= 0 && row[slashIndex] === "\\"; slashIndex -= 1) {
-      slashCount += 1;
-    }
-    if (slashCount % 2 === 1) continue;
-
-    cells.push(row.slice(start, index));
-    start = index + 1;
-  }
-
-  cells.push(row.slice(start));
-  return cells;
-};
-
-const isMarkdownTableDelimiterLine = (line: string): boolean => {
-  if (!MARKDOWN_TABLE_ROW_PATTERN.test(line)) return false;
-  const cells = splitMarkdownTableCells(line);
-  if (!cells.length) return false;
-  return cells.every((cell) => MARKDOWN_TABLE_DELIMITER_CELL_PATTERN.test(cell.trim()));
-};
-
-const normalizeMarkdownTables = (markdown: string): string =>
-  markdown
-    .split("\n")
-    .map((line) => {
-      if (!MARKDOWN_TABLE_ROW_PATTERN.test(line) || isMarkdownTableDelimiterLine(line)) return line;
-
-      const cells = splitMarkdownTableCells(line);
-      if (!cells.length) return line;
-
-      const normalizedCells = cells.map((cell) => (TABLE_CELL_NBSP_PATTERN.test(cell.trim()) ? "" : cell.trim()));
-      return `| ${normalizedCells.join(" | ")} |`;
-    })
-    .join("\n");
 
 const blockOptions: Array<{ value: BlockType; label: string }> = [
   { value: "paragraph", label: "Text" },
