@@ -507,13 +507,15 @@ export function Editor({
 
   useEffect(() => {
     onPendingUploadsChange?.(pendingUploadsRef.current);
+    const objectUrlByUploadId = objectUrlByUploadIdRef.current;
+    const expectedBlobByUploadId = expectedBlobByUploadIdRef.current;
 
     return () => {
-      for (const url of objectUrlByUploadIdRef.current.values()) {
+      for (const url of objectUrlByUploadId.values()) {
         URL.revokeObjectURL(url);
       }
-      objectUrlByUploadIdRef.current.clear();
-      expectedBlobByUploadIdRef.current.clear();
+      objectUrlByUploadId.clear();
+      expectedBlobByUploadId.clear();
       pendingUploadsRef.current = 0;
       onPendingUploadsChange?.(0);
     };
