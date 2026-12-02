@@ -22,17 +22,6 @@ export const findSeoField = (fields: any[] | undefined): any | null =>
 export const siteDeclaresSeo = (configObject: any): boolean =>
   (Array.isArray(configObject?.content) ? configObject.content : []).some((item: any) => findSeoField(item?.fields));
 
-/** The languages a value is written in, e.g. ["nl", "de"]; [] for plain text. */
-export const textLanguages = (...parts: any[]): string[] => {
-  const keys: string[] = [];
-  for (const part of parts) {
-    if (part && typeof part === "object" && !Array.isArray(part)) {
-      for (const key of Object.keys(part)) if (!keys.includes(key)) keys.push(key);
-    }
-  }
-  return keys;
-};
-
 /** One language of a text that may be plain or per language. */
 export const pickLanguage = (part: any, language?: string | null): string => {
   if (part && typeof part === "object" && !Array.isArray(part)) {

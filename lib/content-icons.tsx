@@ -44,4 +44,3 @@ export const contentIcon = (node: { type: string; name: string; label?: string; 
   return node.type === "collection" ? FileStack : FileText;
 };
 
-export const CONTENT_ICON_NAMES = Object.keys(ICONS);
