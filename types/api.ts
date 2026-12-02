@@ -55,15 +55,3 @@ export type MediaItem = {
   url?: string | null;
 };
 
-export type ActionRunData = {
-  id: number;
-  actionName: string;
-  status: string | null;
-  conclusion: string | null;
-  htmlUrl: string | null;
-  workflowRunId: number | null;
-  triggeredByName: string | null;
-  createdAt: string | null;
-  updatedAt: string | null;
-  completedAt: string | null;
-};
