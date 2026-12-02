@@ -1,6 +1,7 @@
 "use client";
 
 import { FieldTip } from "@/components/entry/field-tip";
+import { RdwFieldsContext, RdwLookup } from "@/components/entry/rdw-lookup";
 import {
   memo,
   useState,
@@ -1467,6 +1468,7 @@ const SingleField = ({
                 return <FieldComponent {...sharedProps} />;
               })()}
             </FormControl>
+            {(field as any).rdw === "kenteken" && <RdwLookup fieldName={fieldName} />}
             <FormMessage />
           </FormItem>
         )}
@@ -1711,6 +1713,7 @@ const EntryForm = ({
 
   return (
     <LanguageContext.Provider value={languages.length > 1 ? language ?? languages[0].code : null}>
+    <RdwFieldsContext.Provider value={fields}>
     <Form {...form}>
       <form
         id="entry-form"
@@ -1751,6 +1754,7 @@ const EntryForm = ({
         {renderFields(fields, undefined, registerBeforeSubmitHook, runBeforeValidationHooks)}
       </form>
     </Form>
+    </RdwFieldsContext.Provider>
     </LanguageContext.Provider>
   );
 };

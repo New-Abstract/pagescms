@@ -53,7 +53,7 @@ import { diffContent, type ContentChange } from "@/lib/content-diff";
 import { MobileEditBar } from "./mobile-edit-bar";
 import { PreviewPhotoDialog } from "./preview-photo-dialog";
 import { TapHint } from "./tap-hint";
-import { TAP_PARAM, type TapMode } from "@/lib/mobile-tasks";
+import { TAP_PARAM, type TapMode } from "@/lib/mobile-setup";
 import { EmptyCreate } from "@/components/empty-create";
 import { FileOptions } from "@/components/file/file-options";
 import { RepoActionButtons } from "@/components/repo/repo-action-buttons";

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChartColumn, ExternalLink, FolderOpen, Inbox, Search, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChartColumn, ExternalLink, FolderOpen, Globe, Inbox, PencilLine, Plus, Search, type LucideIcon } from "lucide-react";
+import useSWR from "swr";
 import { useConfig } from "@/contexts/config-context";
 import { useUser } from "@/contexts/user-context";
 import { useRepoHeader } from "@/components/repo/repo-header-context";
@@ -13,8 +14,9 @@ import { getSiteUrl } from "@/lib/deploy-watch";
 import { siteDeclaresForms } from "@/lib/forms-shared";
 import { siteDeclaresSeo } from "@/lib/seo-shared";
 import { t } from "@/lib/i18n";
-import { getMobileTasks } from "@/lib/mobile-tasks";
-import { MobileStart } from "@/components/mobile-start";
+import { getMobileSetup } from "@/lib/mobile-setup";
+import { MobileStart, type StartRow } from "@/components/mobile-start";
+import { AskSheet } from "@/components/ask-sheet";
 
 // Webstudio: the first screen a client sees. Big tiles for every part of the
 // website they can change, plus messages and visitor numbers. On a phone it
@@ -78,35 +80,77 @@ export default function Page() {
   const firstName = (user?.name || "").trim().split(/\s+/)[0];
   const hello = firstName ? `${greeting()}, ${firstName}` : greeting();
 
-  // Visitors of the last 7 days, shown on the phone's Visitors button.
-  const [weekVisitors, setWeekVisitors] = useState<number | null>(null);
-  useEffect(() => {
-    if (!statsAllowed) return;
-    let cancelled = false;
-    fetch(`/api/${config.owner}/${config.repo}/${encodeURIComponent(config.branch)}/stats?days=7`, { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((payload) => {
-        const count = payload?.data?.visitors;
-        if (!cancelled && typeof count === "number") setWeekVisitors(count);
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [statsAllowed, config.owner, config.repo, config.branch]);
-
-  const mobileTasks = useMemo(() => getMobileTasks(object, base), [object, base]);
+  // Webstudio phone: the same layout on every site (lib/mobile-setup.ts).
+  const setup = useMemo(() => getMobileSetup(object, base), [object, base]);
   const showMessages = Boolean(messageSummary && (siteDeclaresForms(object) || messageSummary.total > 0));
+  const [asking, setAsking] = useState(false);
+
+  // "Let op": items in the main list that miss a required detail (a price).
+  const tabSchema = setup.tab?.kind === "list" && setup.tab.item.type === "collection" ? setup.tab.item : null;
+  const requiredFields: any[] = (tabSchema?.fields ?? []).filter((field: any) =>
+    field?.required && !field.hidden && ["string", "number", "select", "date", "image", "text"].includes(field.type));
+  const missingUrl = tabSchema && requiredFields.length > 0
+    ? `/api/${config.owner}/${config.repo}/${encodeURIComponent(config.branch)}/collections/${encodeURIComponent(tabSchema.name)}?${new URLSearchParams({ path: tabSchema.path, fields: ["name", ...requiredFields.map((field) => field.name)].join(",") }).toString()}`
+    : null;
+  const { data: missing } = useSWR(missingUrl, async (url: string) => {
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    const payload = await response.json();
+    const rows: any[] = payload?.data?.contents ?? [];
+    return requiredFields
+      .map((field) => ({
+        field,
+        count: rows.filter((row) => row.type !== "dir" && (row.fields?.[field.name] == null || row.fields?.[field.name] === "" || (Array.isArray(row.fields?.[field.name]) && row.fields[field.name].length === 0))).length,
+      }))
+      .filter((item) => item.count > 0);
+  }, { revalidateOnFocus: true });
+
+  const attention: StartRow[] = [];
+  if (showMessages && (messageSummary?.unread ?? 0) > 0) {
+    const unread = messageSummary?.unread ?? 0;
+    attention.push({
+      key: "berichten",
+      href: `${base}/berichten`,
+      title: unread === 1 ? t("1 new message") : t("{count} new messages", { count: unread }),
+      text: t("Tap to read"),
+      Icon: Inbox,
+      warn: true,
+    });
+  }
+  if (setup.tab && missing) {
+    for (const { field, count } of missing.slice(0, 2)) {
+      attention.push({
+        key: `missing-${field.name}`,
+        href: setup.tab.href,
+        title: t("{count} without {field}", { count, field: String(field.label || field.name).toLowerCase() }),
+        text: t("In {label}", { label: setup.tab.label }),
+        Icon: contentIcon(setup.tab.item),
+        warn: true,
+      });
+    }
+  }
+  const quick: StartRow[] = setup.quick.map((entry) => ({
+    key: entry.name,
+    href: entry.kind === "page" && entry.item.type === "file" ? `${entry.href}?tik=tekst` : entry.href,
+    title: entry.label,
+    text: entry.item.description || (entry.kind === "list" ? t("Add, change or remove") : t("Open and change")),
+    Icon: contentIcon(entry.item),
+  }));
+  const main = setup.main
+    ? { ...setup.main, Icon: setup.main.kind === "new" ? Plus : setup.main.kind === "page" ? Globe : PencilLine }
+    : null;
 
   return (
     <>
     <div className="md:hidden">
       <MobileStart
         greeting={hello}
-        tasks={mobileTasks}
-        messages={showMessages ? { href: `${base}/berichten`, unread: messageSummary?.unread ?? 0 } : null}
-        visitors={statsAllowed ? { href: `${base}/bezoekers`, count: weekVisitors } : null}
-        siteUrl={siteUrl}
-        allTiles={tiles}
+        main={main}
+        attention={attention}
+        quick={quick}
+        onAsk={() => setAsking(true)}
       />
+      <AskSheet open={asking} onOpenChange={setAsking} />
     </div>
     <div className="mx-auto hidden w-full max-w-5xl space-y-8 py-2 md:block md:py-6">
       <DocumentTitle title={formatRepoBranchTitle(t("Start"), config.owner, config.repo, config.branch)} />
