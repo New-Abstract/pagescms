@@ -52,6 +52,17 @@ veranderd is, wordt dat een gele knop **Zet online** (of Opslaan bij een concept
 Via **Alles** komt de klant bij de velden die niet op de site zelf te zien zijn (zoals
 Google en delen). Opgemaakte tekst opent ook daar. Op de computer blijft het zoals het was.
 
+- Een pagina opent op de telefoon altijd als de site, ook via het menu.
+- Onderin staat de naam van de pagina: tik erop en kies een andere pagina (de pagina's
+  van de site en de pagina's die de klant zelf maakte).
+- Tik je op iets dat bij een ander onderdeel hoort (de grote foto van de homepage terwijl
+  je in Algemene gegevens zit), dan gaat het beheerscherm er meteen heen en opent het dat
+  vak. Heb je nog niet opgeslagen wijzigingen, dan vraagt het eerst.
+- Een kaartje, rondje of regel in een lijst: in het tekstvak staan **Nog een toevoegen** en
+  **Weghalen**. Op de site zelf staan ook het plusje en de prullenbak bij het aangetikte
+  onderdeel. Een nieuw onderdeel begint als kopie van het aangetikte, zodat er meteen iets
+  te zien en aan te tikken is.
+
 ## Lijsten op de telefoon
 
 Velden in een lijst kunnen deze sleutels krijgen:

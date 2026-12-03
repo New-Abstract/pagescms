@@ -185,9 +185,9 @@ const newContext = async (browser, options) => {
     await shot(mobile, "4b-telefoon-lijst");
   });
 
-  await step("Telefoon: bewerken opent met de balk Bewerken / Voorbeeld / Opslaan", async () => {
-    await mobile.goto(`${BASE}${SITE_PATH}/file/home`, { timeout: TIMEOUT });
-    await mobile.getByRole("button", { name: "Google en delen" }).first().waitFor();
+  await step("Telefoon: vaste gegevens openen met de balk Bewerken / Voorbeeld / Opslaan", async () => {
+    await mobile.goto(`${BASE}${SITE_PATH}/file/algemeen`, { timeout: TIMEOUT });
+    await mobile.locator("#entry-form input").first().waitFor();
     await mobile.getByRole("tab", { name: "Bewerken", exact: true }).waitFor();
     await mobile.getByRole("tab", { name: "Voorbeeld", exact: true }).waitFor();
     await mobile.getByRole("button", { name: /^(Opslaan|Opgeslagen)$/ }).last().waitFor();
@@ -195,9 +195,11 @@ const newContext = async (browser, options) => {
   });
 
   await step("Telefoon: website aanpassen toont de site met \"Tik op een tekst of foto\"", async () => {
-    await mobile.goto(`${BASE}${SITE_PATH}/file/home?tik=tekst`, { timeout: TIMEOUT });
+    // Also from the menu, without ?tik: a page always opens as the site.
+    await mobile.goto(`${BASE}${SITE_PATH}/file/home`, { timeout: TIMEOUT });
     await mobile.getByText("Tik op een tekst of foto", { exact: true }).waitFor();
     await mobile.getByRole("button", { name: "Alles" }).waitFor();
+    await mobile.getByRole("button", { name: "Welke pagina?" }).waitFor();
     await shot(mobile, "5b-telefoon-website");
   });
 

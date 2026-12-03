@@ -54,7 +54,8 @@ import { MobileEditBar } from "./mobile-edit-bar";
 import { PreviewPhotoDialog } from "./preview-photo-dialog";
 import { TapHint } from "./tap-hint";
 import { PhoneTextSheet, type PhoneTextEdit } from "./phone-text-sheet";
-import { TAP_PARAM, type TapMode } from "@/lib/mobile-setup";
+import { PhonePagePicker } from "./phone-page-picker";
+import { TAP_FIELD_PARAM, TAP_PARAM, isWebsitePage, type TapMode } from "@/lib/mobile-setup";
 import { EmptyCreate } from "@/components/empty-create";
 import { FileOptions } from "@/components/file/file-options";
 import { RepoActionButtons } from "@/components/repo/repo-action-buttons";
@@ -288,6 +289,15 @@ export function Entry({
     setTapHint(mode);
     if (!isWideScreen()) setIsPreviewOpenMobile(true);
   }, []);
+  // Webstudio phone: a page of the website always opens as the website itself,
+  // ready to tap, also from the menu. "All" still shows every field.
+  const openedAsSiteRef = useRef(false);
+  useEffect(() => {
+    if (openedAsSiteRef.current || !previewUrl || !initialPath || schema?.list === true || !isWebsitePage(schema)) return;
+    if (!window.matchMedia(PHONE_QUERY).matches) return;
+    openedAsSiteRef.current = true;
+    setIsPreviewOpenMobile(true);
+  }, [initialPath, previewUrl, schema]);
   // On phones the preview fills the screen right under the top bar. Above
   // that bar there can be the "Put online" notice, so measure where the bar
   // really ends instead of assuming it sits at the very top.
@@ -334,23 +344,48 @@ export function Entry({
   // Click-to-edit: something was clicked in the preview.
   // A photo tapped in the preview: replace it right there.
   const [previewPhoto, setPreviewPhoto] = useState<{ field: Field; path: string; current: string } | null>(null);
+  const hasChangesRef = useRef(false);
+  // Something on the site that belongs to another part (the hero of the
+  // homepage, tapped while in Settings): go there straight away and open it,
+  // so whatever you tap can be changed right away. With unsaved changes here,
+  // ask first instead of leaving them behind.
+  const goToOther = useCallback((other: { type?: string; name?: string; label?: string }, field?: string) => {
+    if (!other?.name) return;
+    const params = new URLSearchParams({ [TAP_PARAM]: "tekst" });
+    if (field) params.set(TAP_FIELD_PARAM, field);
+    const href = `/${config.owner}/${config.repo}/${encodeURIComponent(config.branch)}/${other.type}/${encodeURIComponent(other.name)}?${params}`;
+    if (!hasChangesRef.current) {
+      router.push(href);
+      return;
+    }
+    toast.info(t("You change this under \"{label}\".", { label: other.label || other.name }), {
+      action: { label: t("Go there"), onClick: () => router.push(href) },
+    });
+  }, [config.branch, config.owner, config.repo, router]);
   const handlePreviewSelect = useCallback(async (selection: PreviewSelection) => {
     setTapHint(null);
     const currentEntry = schema?.name ?? name;
+    const content = flattenContent(Array.isArray(config.object?.content) ? config.object.content : []);
     if (selection.entry && selection.entry !== currentEntry) {
-      const content = Array.isArray(config.object?.content) ? config.object.content : [];
       const other = content.find((item: { name?: string }) => item?.name === selection.entry);
-      if (!other) return;
-      toast.info(t("You change this under \"{label}\".", { label: other.label || other.name }), {
-        action: {
-          label: t("Go there"),
-          onClick: () =>
-            router.push(
-              `/${config.owner}/${config.repo}/${encodeURIComponent(config.branch)}/${other.type}/${encodeURIComponent(other.name)}`,
-            ),
-        },
-      });
+      if (other && other.type === "file") goToOther(other, selection.field);
+      else if (other) goToOther(other);
       return;
+    }
+    // No owner given, and the field is not one of this part (a site that only
+    // marks its settings): the page with a preview that has this field owns it.
+    if (selection.field && !selection.inline) {
+      const top = selection.field.split(".")[0];
+      const ownFields = (entryFields as Field[]) ?? [];
+      if (!ownFields.some((field) => field?.name === top)) {
+        const owners = content.filter((item: any) =>
+          item?.type === "file" && item.preview && item.name !== currentEntry
+          && Array.isArray(item.fields) && item.fields.some((field: any) => field?.name === top));
+        if (owners.length > 0) {
+          goToOther(owners[0], selection.field);
+          return;
+        }
+      }
     }
     // Typing straight in the preview: on a wide screen the field beside it
     // lights up too (without taking the cursor away). On a phone or tablet the
@@ -391,7 +426,16 @@ export function Entry({
         const field = findFieldAtPath(entryFields as Field[], values, textPath)!;
         const current = api.getValues(textPath);
         const label = typeof field.label === "string" && field.label ? field.label : t("Text");
-        setPhoneText({ path: textPath, label, value: typeof current === "string" ? current : "", multiline: field.type === "text" });
+        // Part of a card or circle in a list (not a whole block): + and remove in the box.
+        const map = editMapRef.current;
+        const itemPath = selection.path && map?.items[selection.path] ? selection.path
+          : map ? Object.keys(map.items).filter((key) => textPath.startsWith(`${key}.`)).sort((a, b) => b.length - a.length)[0] : undefined;
+        const listItem = itemPath && map ? map.items[itemPath] : undefined;
+        const list = listItem && map ? map.lists[listItem.list] : undefined;
+        const item = listItem && list && listItem.list.includes(".") && !list.blocks
+          ? { path: itemPath!, label: listItem.label, canAdd: list.canAdd, canRemove: list.canRemove }
+          : undefined;
+        setPhoneText({ path: textPath, label, value: typeof current === "string" ? current : "", multiline: field.type === "text", item });
         return;
       }
     }
@@ -401,7 +445,7 @@ export function Entry({
     if (!form) return;
     const found = await selectInForm(form, selection);
     if (!found) toast.info(t("This part can't be changed here."));
-  }, [config.branch, config.object, config.owner, config.repo, entryFields, name, router, schema?.name]);
+  }, [config.object, entryFields, goToOther, name, schema?.name]);
 
   // Editing straight in the preview: typing in a text, and adding, moving,
   // copying or removing blocks. The preview only says what changed; the form
@@ -410,8 +454,21 @@ export function Entry({
     if (!previewUrl || schema?.list === true || !previewValues) return null;
     return buildEditMap(entryFields as Field[], previewValues);
   }, [entryFields, previewUrl, previewValues, schema?.list]);
+  // On a phone: no typing in the small site itself (a tapped text opens in
+  // the big box), but the + and remove buttons of blocks and items stay.
+  const phoneEditMap = useMemo(() => (editMap ? { ...editMap, texts: {} } : null), [editMap]);
   const editMapRef = useRef(editMap);
   editMapRef.current = editMap;
+  // Arrived from a tap on another page: open what was tapped, once the
+  // website and the values are ready.
+  const openedFieldRef = useRef(false);
+  useEffect(() => {
+    if (openedFieldRef.current || isLoading || !editMap) return;
+    const field = new URLSearchParams(window.location.search).get(TAP_FIELD_PARAM);
+    if (!field) return;
+    openedFieldRef.current = true;
+    void handlePreviewSelect({ field });
+  }, [editMap, handlePreviewSelect, isLoading]);
   const registerChange = useCallback(() => {
     changeVersionRef.current += 1;
     setHasRegisteredChanges(true);
@@ -508,6 +565,17 @@ export function Entry({
     if (!Array.isArray(values) || values.length !== list.count) return;
     if (action.action === "add") {
       if (!list.canAdd) return;
+      // On a phone, + next to a card or circle (an item inside a block): a new
+      // one that looks like this one, right on the site, ready to tap and change.
+      // An empty one would show nothing to tap.
+      if (window.matchMedia(PHONE_QUERY).matches && item.list.includes(".") && !list.blocks && values[item.index] != null) {
+        const next = [...values];
+        next.splice(item.index + 1, 0, JSON.parse(JSON.stringify(values[item.index])));
+        api.setValue(item.list, next);
+        registerChange();
+        toast.success(t("Added. Tap its text or photo to change it."), { duration: 5000 });
+        return;
+      }
       if (list.blocks && list.blocks.length === 0) return;
       if (list.blocks && list.blocks.length > 1) {
         setAddBlock({ list: item.list, index: item.index + 1, label: list.label, blocks: list.blocks });
@@ -665,6 +733,16 @@ export function Entry({
       setDisplayTitle(t("Editing \"{name}\"", { name: getFileName(normalizePath(path)) }));
     }
   }, [initialPath, path, schema, swrEntryData, title]);
+  // The name of this page for the page switcher on phones.
+  const pageLabel = useMemo(() => {
+    if (schema?.type !== "collection") return String(schema?.label || schema?.name || name);
+    const primaryField = getPrimaryField(schema);
+    const value = primaryField ? safeAccess(swrEntryData?.contentObject ?? {}, primaryField) : undefined;
+    const text = typeof value === "string" ? value
+      : value && typeof value === "object" ? Object.values(value as Record<string, unknown>).find((inner) => typeof inner === "string" && inner) as string | undefined
+      : undefined;
+    return text || getFileName(normalizePath(path ?? ""));
+  }, [name, path, schema, swrEntryData]);
 
   // ?field=seo.titel (from the "Google" overview): open the page right at
   // that field once the form is there, then drop it from the address.
@@ -902,6 +980,7 @@ export function Entry({
       hasRegisteredChanges ||
       (showFilenameField && filenameFieldMode === "enabled" && isFilenameUnlocked && filenameChanged)
     );
+  hasChangesRef.current = Boolean(hasChanges);
 
   // Don't lose unsaved work when the tab is closed or the page reloaded
   // (a phone may also drop the page when switching apps).
@@ -1385,6 +1464,7 @@ export function Entry({
         canSave={!isBusy && hasChanges}
         isSaving={isSaving}
         simple={isPhone && Boolean(previewUrl)}
+        pageSwitch={isPhone && path && isWebsitePage(schema) ? <PhonePagePicker current={pageLabel} /> : undefined}
         isLive={isLiveBranch}
       />
       <DraftRestoreDialog
@@ -1435,7 +1515,7 @@ export function Entry({
       entry={{ name: schema?.name ?? name, path }}
       data={previewData}
       media={previewMedia}
-      edit={isPhone ? null : editMap}
+      edit={isPhone ? phoneEditMap : editMap}
       onSelect={handlePreviewSelect}
       onEdit={handlePreviewEdit}
       onBlock={handlePreviewBlock}
@@ -1466,7 +1546,12 @@ export function Entry({
       </div>
       {mobileBar}
       <PreviewPhotoDialog photo={previewPhoto} onClose={() => setPreviewPhoto(null)} onChoose={handlePreviewPhoto} />
-      <PhoneTextSheet edit={phoneText} onClose={() => setPhoneText(null)} onDone={handlePhoneText} />
+      <PhoneTextSheet
+        edit={phoneText}
+        onClose={() => setPhoneText(null)}
+        onDone={handlePhoneText}
+        onItem={(action, itemPath) => { window.setTimeout(() => void handlePreviewBlock({ action, path: itemPath }), 50); }}
+      />
       <Dialog open={addBlock !== null} onOpenChange={(open) => { if (!open) setAddBlock(null); }}>
         <DialogContent
           // On a phone: a panel that slides up from the bottom, easy to reach with a thumb.
@@ -1501,4 +1586,6 @@ export function Entry({
 
 // Wide enough for the form and the preview side by side (Tailwind's xl).
 const PHONE_QUERY = "(max-width: 767px)";
+const flattenContent = (items: any[]): any[] =>
+  items.flatMap((item) => (item?.type === "group" ? flattenContent(item.items ?? []) : [item]));
 const isWideScreen = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches;
