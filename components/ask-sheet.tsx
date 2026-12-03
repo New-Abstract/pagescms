@@ -15,6 +15,7 @@ import Link from "next/link";
 import { ChevronRight, Loader, Sparkles } from "lucide-react";
 import { useConfig } from "@/contexts/config-context";
 import { contentIcon } from "@/lib/content-icons";
+import { isTechnical } from "@/lib/mobile-setup";
 import { t } from "@/lib/i18n";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
@@ -35,15 +36,38 @@ const flatten = (items: any[]): any[] =>
 const normalize = (text: string) =>
   text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " ");
 
+// Names of the fields, and of the parts of a page (blocks such as "Bloemwerk",
+// "Galerie"), so "bloemen" finds the homepage of a flower shop.
 const fieldLabels = (fields: any[] | undefined, depth = 0): string[] =>
-  depth > 2 || !Array.isArray(fields)
+  depth > 3 || !Array.isArray(fields)
     ? []
     : fields.flatMap((field: any) => field && !field.hidden
-      ? [String(field.label || field.name || ""), ...fieldLabels(field.fields, depth + 1)]
+      ? [
+          String(field.label || field.name || ""),
+          ...fieldLabels(field.fields, depth + 1),
+          ...(Array.isArray(field.blocks)
+            ? field.blocks.flatMap((block: any) => [String(block?.label || block?.name || ""), ...fieldLabels(block?.fields, depth + 1)])
+            : []),
+        ]
       : []);
 
-// Words that say nothing about where something is.
-const STOP = new Set("de het een en of van in op aan te voor met mijn ik wil wilt kan hoe waar wat is zijn the a an of to my i want how where what change veranderen aanpassen wijzigen".split(" "));
+/** The parts of a page people would name: blocks and anchors, not every field. */
+const partLabels = (item: any): string[] => {
+  const parts: string[] = [];
+  for (const field of item?.fields ?? []) {
+    for (const block of Array.isArray(field?.blocks) ? field.blocks : []) {
+      if (block?.label) parts.push(String(block.label).replace(/\s*\(.*\)\s*$/, ""));
+    }
+  }
+  for (const anchor of item?.anchors ?? []) if (anchor?.label) parts.push(String(anchor.label));
+  return Array.from(new Set(parts.filter(Boolean)));
+};
+
+// Words that say nothing about where something is ("op de site zetten").
+const STOP = new Set(("de het een en of van in op aan te voor met mijn ik wil wilt kan hoe waar wat is zijn er erop eraf erin " +
+  "even graag iets nieuw nieuwe zetten plaatsen toevoegen bijzetten erbij weghalen verwijderen veranderen aanpassen wijzigen " +
+  "site website webpagina pagina online the a an of to my i want how where what change add put new site website page")
+  .split(" "));
 
 const score = (query: string, place: Place) => {
   const words = normalize(query).split(" ").filter((word) => word.length > 2 && !STOP.has(word));
@@ -68,15 +92,18 @@ export function AskSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
     if (!config) return [];
     const base = `/${config.owner}/${config.repo}/${encodeURIComponent(config.branch)}`;
     const object = config.object as any;
-    const content = flatten(object?.content ?? []).filter((item) => item?.name);
+    const content = flatten(object?.content ?? []).filter((item) => item?.name && !isTechnical(item, object));
     const list: Place[] = content.map((item) => {
       const fields = fieldLabels(item.fields);
+      const parts = partLabels(item);
       return {
         key: item.name,
         href: `${base}/${item.type}/${encodeURIComponent(item.name)}${item.type === "file" && item.preview ? "?tik=tekst" : ""}`,
         label: item.label || item.name,
-        where: fields.slice(0, 4).join(", "),
-        words: [item.label, item.name, item.description, ...fields].filter(Boolean).join(" "),
+        where: (parts.length > 0 ? parts : fields).slice(0, 4).join(", "),
+        // The description is left out: its example sentences ("op de site")
+        // made the wrong things match.
+        words: [item.label, item.name, ...parts, ...fields].filter(Boolean).join(" "),
         item,
       };
     });

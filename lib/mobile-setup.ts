@@ -60,8 +60,17 @@ const kindOf = (item: any): MobileItem["kind"] => {
   return item.preview && !looksLikeDetails(item) ? "page" : "details";
 };
 
+/**
+ * Things only the website builder needs (the redirects list): never on the
+ * phone, not in Snel naar, Meer or "Zeg het maar".
+ */
+export const isTechnical = (item: any, object: any) =>
+  item?.type === "file"
+  && ((typeof object?.redirects === "string" && item.path === object.redirects)
+    || /doorverwijz|redirect/i.test(`${item.name ?? ""} ${item.label ?? ""}`));
+
 export const getMobileSetup = (object: any, base: string): MobileSetup => {
-  const content = flatten(object?.content ?? []).filter((item) => item && item.name && item.mobile !== false);
+  const content = flatten(object?.content ?? []).filter((item) => item && item.name && item.mobile !== false && !isTechnical(item, object));
   const toItem = (item: any): MobileItem => ({
     name: item.name,
     label: item.label || item.name,
