@@ -7,7 +7,9 @@
  */
 
 import { useEffect, useState } from "react";
-import { Check, Eye, Loader2, PencilLine, Save } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Check, ChevronLeft, Eye, Loader2, PencilLine, Save } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -54,6 +56,16 @@ export function MobileEditBar({
   isSaving: boolean;
 }) {
   const keyboardOffset = useKeyboardOffset();
+  const pathname = usePathname() ?? "";
+
+  // Way back: an item goes back to its list, everything else to Start.
+  const listMatch = pathname.match(/^(.*\/collection\/[^/]+)\/.+/);
+  const repoMatch = pathname.match(/^(\/[^/]+\/[^/]+\/[^/]+)\//);
+  const backHref = listMatch ? listMatch[1] : repoMatch ? `${repoMatch[1]}/start` : null;
+
+  // Typing straight in the preview: the keyboard is open over the website.
+  // Then the bar steps aside instead of riding up on the keyboard.
+  const hidden = Boolean(keyboardOffset && isPreviewOpen);
 
   // While the preview fills the screen, the form behind it should not scroll.
   useEffect(() => {
@@ -71,10 +83,20 @@ export function MobileEditBar({
       className={cn(
         "fixed inset-x-0 bottom-0 z-50 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 xl:hidden",
         keyboardOffset ? "" : "pb-[env(safe-area-inset-bottom)]",
+        hidden && "hidden",
       )}
       style={keyboardOffset ? { transform: `translateY(-${keyboardOffset}px)` } : undefined}
     >
-      <div className="mx-auto flex max-w-screen-md items-center gap-2 px-3 py-2.5">
+      <div className="mx-auto flex max-w-screen-md items-center gap-1.5 px-2.5 py-2.5">
+        {backHref && (
+          <Link
+            href={backHref}
+            aria-label={t("Back")}
+            className="-ml-1 flex h-12 w-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground active:bg-accent"
+          >
+            <ChevronLeft className="size-6" />
+          </Link>
+        )}
         {hasPreview && (
           <div
             role="tablist"
@@ -91,7 +113,7 @@ export function MobileEditBar({
                 !isPreviewOpen ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
               )}
             >
-              <PencilLine className="size-4" />
+              <PencilLine className="size-4 max-[430px]:hidden" />
               {t("Edit")}
             </button>
             <button
@@ -104,7 +126,7 @@ export function MobileEditBar({
                 isPreviewOpen ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
               )}
             >
-              <Eye className="size-4" />
+              <Eye className="size-4 max-[430px]:hidden" />
               {t("Preview")}
             </button>
           </div>
@@ -114,7 +136,7 @@ export function MobileEditBar({
           form="entry-form"
           disabled={!canSave || isSaving}
           className={cn(
-            "flex h-12 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition-colors",
+            "flex h-12 items-center justify-center gap-1.5 rounded-xl px-3 font-semibold transition-colors",
             canSave || isSaving ? "text-base" : "text-sm font-medium",
             hasPreview ? "shrink-0" : "flex-1",
             canSave || isSaving
