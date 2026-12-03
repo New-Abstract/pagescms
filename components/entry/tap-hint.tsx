@@ -24,7 +24,7 @@ export function TapHint({ mode, onClose }: { mode: TapMode; onClose: () => void 
         <span className="text-[0.95rem] leading-snug">
           {mode === "foto"
             ? t("Tap the photo you want to replace.")
-            : t("Tap the text you want to change and type. Then tap Save.")}
+            : t("Tap the text you want to change.")}
         </span>
         <button
           type="button"

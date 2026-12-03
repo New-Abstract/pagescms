@@ -194,6 +194,13 @@ const newContext = async (browser, options) => {
     await shot(mobile, "5-telefoon-bewerken");
   });
 
+  await step("Telefoon: website aanpassen toont de site met \"Tik op een tekst of foto\"", async () => {
+    await mobile.goto(`${BASE}${SITE_PATH}/file/home?tik=tekst`, { timeout: TIMEOUT });
+    await mobile.getByText("Tik op een tekst of foto", { exact: true }).waitFor();
+    await mobile.getByRole("button", { name: "Alles" }).waitFor();
+    await shot(mobile, "5b-telefoon-website");
+  });
+
   console.log("Website (openbaar)");
   await step("Bezoekersteller antwoordt 204", async () => {
     const response = await fetch(`${BASE}/api/stats${SITE_PATH.replace(/\/main$/, "")}`, {
