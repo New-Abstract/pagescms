@@ -7,7 +7,9 @@
  */
 
 import { useEffect, useState } from "react";
-import { Check, Eye, Loader2, PencilLine, Save } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Check, ChevronLeft, Eye, ListChecks, Loader2, PencilLine, Save, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -46,14 +48,31 @@ export function MobileEditBar({
   onPreviewChange,
   canSave,
   isSaving,
+  simple = false,
+  isLive = false,
 }: {
   hasPreview: boolean;
   isPreviewOpen: boolean;
   onPreviewChange: (open: boolean) => void;
   canSave: boolean;
   isSaving: boolean;
+  /** Phone, editing on the website itself: no Edit/Preview switch, just a
+   *  hint and, once something changed, one big "Put online". */
+  simple?: boolean;
+  /** Saving puts it straight on the website (not a concept). */
+  isLive?: boolean;
 }) {
   const keyboardOffset = useKeyboardOffset();
+  const pathname = usePathname() ?? "";
+
+  // Way back: an item goes back to its list, everything else to Start.
+  const listMatch = pathname.match(/^(.*\/collection\/[^/]+)\/.+/);
+  const repoMatch = pathname.match(/^(\/[^/]+\/[^/]+\/[^/]+)\//);
+  const backHref = listMatch ? listMatch[1] : repoMatch ? `${repoMatch[1]}/start` : null;
+
+  // Typing straight in the preview: the keyboard is open over the website.
+  // Then the bar steps aside instead of riding up on the keyboard.
+  const hidden = Boolean(keyboardOffset && isPreviewOpen);
 
   // While the preview fills the screen, the form behind it should not scroll.
   useEffect(() => {
@@ -71,10 +90,51 @@ export function MobileEditBar({
       className={cn(
         "fixed inset-x-0 bottom-0 z-50 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 xl:hidden",
         keyboardOffset ? "" : "pb-[env(safe-area-inset-bottom)]",
+        hidden && "hidden",
+        simple && isPreviewOpen && "bg-background supports-[backdrop-filter]:bg-background",
       )}
       style={keyboardOffset ? { transform: `translateY(-${keyboardOffset}px)` } : undefined}
     >
-      <div className="mx-auto flex max-w-screen-md items-center gap-2 px-3 py-2.5">
+      <div className="mx-auto flex max-w-screen-md items-center gap-1.5 px-2.5 py-2.5">
+        {backHref && (
+          <Link
+            href={backHref}
+            aria-label={t("Back")}
+            className="-ml-1 flex h-12 w-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground active:bg-accent"
+          >
+            <ChevronLeft className="size-6" />
+          </Link>
+        )}
+        {simple && hasPreview && isPreviewOpen ? (
+          <>
+            {canSave || isSaving ? (
+              <button
+                type="submit"
+                form="entry-form"
+                disabled={isSaving}
+                className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--brand-dot)] px-3 text-base font-semibold text-black shadow-sm active:opacity-90"
+              >
+                {isSaving ? <Loader2 className="size-5 animate-spin" /> : <Upload className="size-5" />}
+                {isSaving ? t("Saving") : isLive ? t("Put online") : t("Save")}
+              </button>
+            ) : (
+              <span className="min-w-0 flex-1 truncate px-1 text-[15px] text-muted-foreground">
+                {t("Tap a text or photo")}
+              </span>
+            )}
+            {/* Everything else on this page (not visible on the site itself). */}
+            <button
+              type="button"
+              onClick={() => onPreviewChange(false)}
+              aria-label={t("All texts")}
+              className="flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-medium text-muted-foreground active:bg-accent"
+            >
+              <ListChecks className="size-5" />
+              <span className="max-[360px]:sr-only">{t("All texts")}</span>
+            </button>
+          </>
+        ) : (
+        <>
         {hasPreview && (
           <div
             role="tablist"
@@ -91,7 +151,7 @@ export function MobileEditBar({
                 !isPreviewOpen ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
               )}
             >
-              <PencilLine className="size-4" />
+              <PencilLine className="size-4 max-[430px]:hidden" />
               {t("Edit")}
             </button>
             <button
@@ -104,7 +164,7 @@ export function MobileEditBar({
                 isPreviewOpen ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
               )}
             >
-              <Eye className="size-4" />
+              <Eye className="size-4 max-[430px]:hidden" />
               {t("Preview")}
             </button>
           </div>
@@ -114,7 +174,7 @@ export function MobileEditBar({
           form="entry-form"
           disabled={!canSave || isSaving}
           className={cn(
-            "flex h-12 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition-colors",
+            "flex h-12 items-center justify-center gap-1.5 rounded-xl px-3 font-semibold transition-colors",
             canSave || isSaving ? "text-base" : "text-sm font-medium",
             hasPreview ? "shrink-0" : "flex-1",
             canSave || isSaving
@@ -129,6 +189,8 @@ export function MobileEditBar({
               : <Check className="size-5" />}
           {isSaving ? t("Saving") : canSave ? t("Save") : t("Saved")}
         </button>
+        </>
+        )}
       </div>
     </div>
     </>

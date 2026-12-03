@@ -235,7 +235,8 @@ export function EntryPreview({
 
   return (
     <div className={cn("flex h-full min-h-0 flex-col overflow-hidden rounded-lg border bg-muted/40", className)}>
-      <div className="flex items-center gap-2 border-b bg-background px-3 py-2">
+      {/* On a phone the website fills the screen: no toolbar above it. */}
+      <div className="flex items-center gap-2 border-b bg-background px-3 py-2 max-md:hidden">
         {!isNarrow && <span className="whitespace-nowrap text-sm font-medium">{t("Live preview")}</span>}
         <span
           className={cn(

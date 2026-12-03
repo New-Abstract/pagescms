@@ -48,6 +48,7 @@ import { diffContent, type ContentChange } from "@/lib/content-diff";
 import { MobileEditBar } from "./mobile-edit-bar";
 import { PreviewPhotoDialog } from "./preview-photo-dialog";
 import { TapHint } from "./tap-hint";
+import { PhoneTextSheet, type PhoneTextEdit } from "./phone-text-sheet";
 import { TAP_PARAM, type TapMode } from "@/lib/mobile-setup";
 import { EmptyCreate } from "@/components/empty-create";
 import { FileOptions } from "@/components/file/file-options";
@@ -314,6 +315,17 @@ export function Entry({
     if (previewUrl) setPreviewValues(values);
     onHistoryValues(values);
   }, [onHistoryValues, previewUrl]);
+  // Webstudio phone: tapping a text on the website opens it in a big box at
+  // the bottom (PhoneTextSheet) instead of typing in the small site itself.
+  const [isPhone, setIsPhone] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia(PHONE_QUERY);
+    const update = () => setIsPhone(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  const [phoneText, setPhoneText] = useState<PhoneTextEdit | null>(null);
   // Click-to-edit: something was clicked in the preview.
   // A photo tapped in the preview: replace it right there.
   const [previewPhoto, setPreviewPhoto] = useState<{ field: Field; path: string; current: string } | null>(null);
@@ -383,6 +395,23 @@ export function Entry({
         return;
       }
     }
+    // On a phone a plain text opens in the big box; the site stays in view.
+    if (api && selection.field && window.matchMedia(PHONE_QUERY).matches) {
+      const values = (api.getValues() as Record<string, unknown>) || {};
+      const textPath = [selection.field, selection.field.replace(/\.[^.]+$/, "")]
+        .find((candidate) => {
+          const field = findFieldAtPath(entryFields as Field[], values, candidate);
+          return field && (field.type === "string" || field.type === "text") && !field.readonly && !field.list
+            && (api.getValues(candidate) == null || typeof api.getValues(candidate) === "string");
+        });
+      if (textPath) {
+        const field = findFieldAtPath(entryFields as Field[], values, textPath)!;
+        const current = api.getValues(textPath);
+        const label = typeof field.label === "string" && field.label ? field.label : t("Text");
+        setPhoneText({ path: textPath, label, value: typeof current === "string" ? current : "", multiline: field.type === "text" });
+        return;
+      }
+    }
     setIsPreviewOpenMobile(false);
     await new Promise((resolve) => setTimeout(resolve, 50));
     const form = document.getElementById("entry-form");
@@ -391,6 +420,14 @@ export function Entry({
     if (!found) toast.info(t("This part can't be changed here."));
   }, [config.branch, config.object, config.owner, config.repo, editMapRef, entryFields, name, router, schema?.name]);
 
+  const handlePhoneText = useCallback((path: string, value: string) => {
+    const api = formApiRef.current;
+    setPhoneText(null);
+    if (!api) return;
+    if ((api.getValues(path) ?? "") === value) return;
+    api.setValue(path, value);
+    registerChange();
+  }, [registerChange]);
   const previewData = useMemo(() => {
     if (!previewUrl || !previewValues) return null;
     try {
@@ -1225,6 +1262,8 @@ export function Entry({
         onPreviewChange={setIsPreviewOpenMobile}
         canSave={!isBusy && hasChanges}
         isSaving={isSaving}
+        simple={isPhone && Boolean(previewUrl)}
+        isLive={isLiveBranch}
       />
       <DraftRestoreDialog
         draft={isLoading ? null : editHistory.draft}
@@ -1274,7 +1313,7 @@ export function Entry({
       entry={{ name: schema?.name ?? name, path }}
       data={previewData}
       media={previewMedia}
-      edit={editMap}
+      edit={isPhone ? null : editMap}
       onSelect={handlePreviewSelect}
       onEdit={handlePreviewEdit}
       onBlock={handlePreviewBlock}
@@ -1300,10 +1339,12 @@ export function Entry({
         style={previewTop !== null ? ({ "--preview-top": `${previewTop}px` } as React.CSSProperties) : undefined}
       >
         {preview}
-        {previewUrl && tapHint && <TapHint mode={tapHint} onClose={() => setTapHint(null)} />}
+        {/* On a phone the bar at the bottom already says "Tap a text or photo". */}
+        {previewUrl && tapHint && !(isPhone && tapHint === "tekst") && <TapHint mode={tapHint} onClose={() => setTapHint(null)} />}
       </div>
       {mobileBar}
       <PreviewPhotoDialog photo={previewPhoto} onClose={() => setPreviewPhoto(null)} onChoose={handlePreviewPhoto} />
+      <PhoneTextSheet edit={phoneText} onClose={() => setPhoneText(null)} onDone={handlePhoneText} />
       <Dialog open={addBlock !== null} onOpenChange={(open) => { if (!open) setAddBlock(null); }}>
         <DialogContent
           // On a phone: a panel that slides up from the bottom, easy to reach with a thumb.
@@ -1336,3 +1377,6 @@ export function Entry({
   );
 };
 
+// The phone tap-to-edit view (PhoneTextSheet) starts below md, wider than
+// the general phone check in hooks/use-phone.ts.
+const PHONE_QUERY = "(max-width: 767px)";

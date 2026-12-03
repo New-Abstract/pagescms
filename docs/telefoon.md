@@ -43,6 +43,15 @@ Per onderdeel in `content:`:
 - `mobile: "Auto te koop zetten"` zet het onder Snel naar met die tekst op de grote knop
   als het de `main` is.
 
+## Website aanpassen op de telefoon
+
+Een pagina met `preview` opent op de telefoon als de site zelf, op het hele scherm.
+De klant tikt op een tekst: die opent in een groot vak onderin, met **Klaar**. Een foto
+opent het fotokeuzescherm. Onderin staat eerst "Tik op een tekst of foto"; zodra er iets
+veranderd is, wordt dat een gele knop **Zet online** (of Opslaan bij een conceptversie).
+Via **Alles** komt de klant bij de velden die niet op de site zelf te zien zijn (zoals
+Google en delen). Opgemaakte tekst opent ook daar. Op de computer blijft het zoals het was.
+
 ## Lijsten op de telefoon
 
 Velden in een lijst kunnen deze sleutels krijgen:
