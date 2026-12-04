@@ -103,6 +103,9 @@ export function RdwLookup({ fieldName }: { fieldName: string }) {
         toast.error(t("This licence plate was not found. Fill in the details yourself."));
         return;
       }
+      // A plate is written in capitals (gz-878-r becomes GZ-878-R).
+      const typed = String(getValues(fieldName) ?? "");
+      if (typed !== typed.toUpperCase()) setValue(fieldName, typed.toUpperCase(), { shouldDirty: true });
       const found = rdwValues(vehicle, Array.isArray(fuels) ? fuels[0] : null);
       let filled = 0;
       let kept = 0;

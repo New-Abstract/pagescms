@@ -4,7 +4,11 @@ import { EditComponent } from "./edit-component";
 import { ViewComponent } from "./view-component";
 import { parse, format, isValid, isBefore, isAfter } from "date-fns";
 
+// Empty until someone picks a date. Filling in today would quietly put a wrong
+// date (an APK date, a birthday) in every item that had none yet.
+// Today as a start value: `options: { today: true }`.
 const defaultValue = (field: Field) => {
+  if (!field?.options?.today) return "";
   const inputType = field?.options?.time ? "datetime-local" : "date";
   const inputFormat = inputType === "datetime-local" ? "yyyy-MM-dd'T'HH:mm" : "yyyy-MM-dd";
   return format(new Date(), inputFormat);
@@ -32,6 +36,7 @@ const write = (value: any, field: Field) => {
   const inputFormat = inputType === "datetime-local" ? "yyyy-MM-dd'T'HH:mm" : "yyyy-MM-dd";
   const saveFormat = field?.options?.format as string || inputFormat;
 
+  if (!value) return "";
   const parsedDate = parse(value, inputFormat, new Date(0, 0));
 
   if (isValid(parsedDate)) {

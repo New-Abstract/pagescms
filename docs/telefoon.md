@@ -87,6 +87,9 @@ fields:
     unit: "€"                    # op het kaartje: € 12.500 (km, pk e.d. komen erachter)
 ```
 
+- Een nieuw item begint op de **eerste** statuskeuze (bijv. Te koop).
+- Een `type: date`-veld begint leeg (vroeger: vandaag). Wil je toch vandaag als begin,
+  zet `options: { today: true }`.
 - De **laatste** statuskeuze (bijv. Verkocht) zet alle schakelaars uit en laat de knop
   **Verwijderen** zien, met "Weet je het zeker?". Verwijderd is terug te zetten via
   Meer → Wat is er veranderd.

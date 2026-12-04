@@ -44,4 +44,13 @@ const schema = (field: Field) => {
 
 const label = "Select";
 
-export { label, schema, EditComponent };
+// A status (Te koop / Gereserveerd / Verkocht) starts at its first choice, so a
+// new item is never "no status". Other choices start empty, as before.
+const defaultValue = (field: Field) => {
+  if (!(field as any)?.status || field.options?.multiple) return "";
+  const first = Array.isArray(field.options?.values) ? field.options.values[0] : undefined;
+  if (first == null) return "";
+  return typeof first === "object" ? String((first as any).value ?? (first as any).name ?? "") : String(first);
+};
+
+export { label, schema, EditComponent, defaultValue };
