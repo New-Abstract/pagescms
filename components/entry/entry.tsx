@@ -28,16 +28,11 @@ import {
 } from "@/lib/utils/file";
 import type { ApiSuccess, EntryData, EntryHistoryItem } from "@/types/api";
 import { EntryForm, type EntryFormApi } from "./entry-form";
+import { usePreviewEditing } from "./use-preview-editing";
+import { SHEET_QUERY, isWideScreen } from "@/hooks/use-phone";
 import { EntryPreview, getPreviewUrl, type PreviewMedia } from "./entry-preview";
 import { selectInForm, type PreviewSelection } from "@/lib/preview-select";
-import {
-  buildEditMap,
-  findFieldAtPath,
-  newListItem,
-  parsePreviewBlockAction,
-  parsePreviewEdit,
-  patchRichLeaf,
-} from "@/lib/preview-edit";
+import { findFieldAtPath } from "@/lib/preview-edit";
 import {
   Dialog,
   DialogContent,
@@ -294,7 +289,7 @@ export function Entry({
   const openedAsSiteRef = useRef(false);
   useEffect(() => {
     if (openedAsSiteRef.current || !previewUrl || !initialPath || schema?.list === true || !isWebsitePage(schema)) return;
-    if (!window.matchMedia(PHONE_QUERY).matches) return;
+    if (!window.matchMedia(SHEET_QUERY).matches) return;
     openedAsSiteRef.current = true;
     setIsPreviewOpenMobile(true);
   }, [initialPath, previewUrl, schema]);
@@ -334,7 +329,7 @@ export function Entry({
   // the bottom (PhoneTextSheet) instead of typing in the small site itself.
   const [isPhone, setIsPhone] = useState(false);
   useEffect(() => {
-    const query = window.matchMedia(PHONE_QUERY);
+    const query = window.matchMedia(SHEET_QUERY);
     const update = () => setIsPhone(query.matches);
     update();
     query.addEventListener("change", update);
@@ -344,6 +339,28 @@ export function Entry({
   // Click-to-edit: something was clicked in the preview.
   // A photo tapped in the preview: replace it right there.
   const [previewPhoto, setPreviewPhoto] = useState<{ field: Field; path: string; current: string } | null>(null);
+  const {
+    editMap,
+    editMapRef,
+    registerChange,
+    handlePreviewEdit,
+    handlePreviewPhoto,
+    addBlock,
+    setAddBlock,
+    insertItem,
+    handlePreviewBlock,
+  } = usePreviewEditing({
+    entryFields,
+    previewUrl,
+    previewValues,
+    schemaList: schema?.list,
+    formApiRef,
+    changeVersionRef,
+    setHasRegisteredChanges,
+    setTapHint,
+    setIsPreviewOpenMobile,
+    setPreviewPhoto,
+  });
   const hasChangesRef = useRef(false);
   // Something on the site that belongs to another part (the hero of the
   // homepage, tapped while in Settings): go there straight away and open it,
@@ -414,18 +431,40 @@ export function Entry({
       }
     }
     // On a phone a plain text opens in the big box; the site stays in view.
-    if (api && selection.field && window.matchMedia(PHONE_QUERY).matches) {
+    if (api && selection.field && window.matchMedia(SHEET_QUERY).matches) {
       const values = (api.getValues() as Record<string, unknown>) || {};
-      const textPath = [selection.field, selection.field.replace(/\.[^.]+$/, "")]
-        .find((candidate) => {
-          const field = findFieldAtPath(entryFields as Field[], values, candidate);
-          return field && (field.type === "string" || field.type === "text") && !field.readonly && !field.list
-            && (api.getValues(candidate) == null || typeof api.getValues(candidate) === "string");
-        });
+      const fieldAt = (at: string) => findFieldAtPath(entryFields as Field[], values, at);
+      const isText = (field?: Field | null) =>
+        Boolean(field && (field.type === "string" || field.type === "text") && !field.readonly && !field.list);
+      // A text in more languages ({ nl, de }): the language chosen above the
+      // form, the same one the website shows.
+      const languageFields = (field?: Field | null) =>
+        field?.type === "object" && Array.isArray(field.fields) && field.fields.length > 1 && field.fields.every((child) => isText(child as Field))
+          ? (field.fields as Field[])
+          : null;
+      const chosenLanguage = document.querySelector('[data-language-switch] [role="radio"][aria-checked="true"]')?.textContent?.trim();
+      let textPath: string | undefined;
+      for (const candidate of [selection.field, selection.field.replace(/\.[^.]+$/, "")]) {
+        const field = fieldAt(candidate);
+        const current = api.getValues(candidate);
+        if (isText(field) && (current == null || typeof current === "string")) { textPath = candidate; break; }
+        const languages = languageFields(field);
+        if (languages) {
+          const child = languages.find((item) => item.label === chosenLanguage) ?? languages[0];
+          textPath = `${candidate}.${child.name}`;
+          break;
+        }
+      }
       if (textPath) {
-        const field = findFieldAtPath(entryFields as Field[], values, textPath)!;
+        const field = fieldAt(textPath)!;
         const current = api.getValues(textPath);
-        const label = typeof field.label === "string" && field.label ? field.label : t("Text");
+        const parentPath = textPath.replace(/\.[^.]+$/, "");
+        const parent = parentPath !== textPath ? fieldAt(parentPath) : null;
+        const own = typeof field.label === "string" && field.label ? field.label : t("Text");
+        // "Kop · Nederlands" instead of only "Nederlands".
+        const label = languageFields(parent) && typeof parent?.label === "string" && parent.label
+          ? `${parent.label} · ${own}`
+          : own;
         // Part of a card or circle in a list (not a whole block): + and remove in the box.
         const map = editMapRef.current;
         const itemPath = selection.path && map?.items[selection.path] ? selection.path
@@ -445,20 +484,11 @@ export function Entry({
     if (!form) return;
     const found = await selectInForm(form, selection);
     if (!found) toast.info(t("This part can't be changed here."));
-  }, [config.object, entryFields, goToOther, name, schema?.name]);
+  }, [config.object, editMapRef, entryFields, goToOther, name, schema?.name]);
 
-  // Editing straight in the preview: typing in a text, and adding, moving,
-  // copying or removing blocks. The preview only says what changed; the form
-  // stays the one place that holds the values, so Save works as always.
-  const editMap = useMemo(() => {
-    if (!previewUrl || schema?.list === true || !previewValues) return null;
-    return buildEditMap(entryFields as Field[], previewValues);
-  }, [entryFields, previewUrl, previewValues, schema?.list]);
   // On a phone: no typing in the small site itself (a tapped text opens in
   // the big box), but the + and remove buttons of blocks and items stay.
   const phoneEditMap = useMemo(() => (editMap ? { ...editMap, texts: {} } : null), [editMap]);
-  const editMapRef = useRef(editMap);
-  editMapRef.current = editMap;
   // Arrived from a tap on another page: open what was tapped, once the
   // website and the values are ready.
   const openedFieldRef = useRef(false);
@@ -469,49 +499,6 @@ export function Entry({
     openedFieldRef.current = true;
     void handlePreviewSelect({ field });
   }, [editMap, handlePreviewSelect, isLoading]);
-  const registerChange = useCallback(() => {
-    changeVersionRef.current += 1;
-    setHasRegisteredChanges(true);
-  }, []);
-  const handlePreviewEdit = useCallback((data: unknown) => {
-    setTapHint(null);
-    const api = formApiRef.current;
-    const map = editMapRef.current;
-    if (!api || !map) return;
-    const edit = parsePreviewEdit(data, map);
-    if (!edit) return;
-    if ("leaf" in edit) {
-      const current = api.getValues(edit.field);
-      if (typeof current !== "string") return;
-      const next = patchRichLeaf(current, edit.leaf, edit.texts);
-      if (next === null || next === current) return;
-      api.setValue(edit.field, next);
-    } else {
-      if (api.getValues(edit.field) === edit.value) return;
-      api.setValue(edit.field, edit.value);
-    }
-    registerChange();
-  }, [registerChange]);
-
-  const handlePreviewPhoto = useCallback((path: string, chosen: string) => {
-    const api = formApiRef.current;
-    setPreviewPhoto(null);
-    if (!api) return;
-    const before = api.getValues(path);
-    if (before === chosen) return;
-    api.setValue(path, chosen);
-    registerChange();
-    toast.success(t("Photo replaced."), {
-      action: {
-        label: t("Undo"),
-        onClick: () => {
-          formApiRef.current?.setValue(path, before);
-          registerChange();
-        },
-      },
-      duration: 8000,
-    });
-  }, [registerChange]);
 
   const handlePhoneText = useCallback((path: string, value: string) => {
     const api = formApiRef.current;
@@ -521,103 +508,6 @@ export function Entry({
     api.setValue(path, value);
     registerChange();
   }, [registerChange]);
-
-  const [addBlock, setAddBlock] = useState<{ list: string; index: number; label: string; blocks: { name: string; label: string }[] } | null>(null);
-  const openNewItem = useCallback(async (path: string) => {
-    // Show the new block in the form, so it can be filled in. On a phone the
-    // preview closes for that; an empty block has nothing to show yet.
-    await new Promise((resolve) => setTimeout(resolve, 120));
-    if (!isWideScreen()) {
-      setIsPreviewOpenMobile(false);
-      toast.success(t("Fill it in here. Then tap Preview to see it on your website."), { duration: 5000 });
-    }
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    const form = document.getElementById("entry-form");
-    if (form) await selectInForm(form, { path });
-  }, []);
-  const insertItem = useCallback(async (list: string, index: number, blockName?: string) => {
-    const api = formApiRef.current;
-    if (!api) return;
-    await api.syncEditors();
-    const values = api.getValues(list);
-    const field = findFieldAtPath(entryFields as Field[], (api.getValues() as Record<string, unknown>) || {}, list);
-    if (!Array.isArray(values) || !field) return;
-    const item = newListItem(field, blockName, initializeState);
-    if (!item) return;
-    const next = [...values];
-    next.splice(index, 0, item);
-    api.setValue(list, next);
-    registerChange();
-    void openNewItem(`${list}.${index}`);
-  }, [entryFields, openNewItem, registerChange]);
-
-  const handlePreviewBlock = useCallback(async (data: unknown) => {
-    const api = formApiRef.current;
-    const map = editMapRef.current;
-    if (!api || !map) return;
-    const action = parsePreviewBlockAction(data, map);
-    if (!action) return;
-    const item = map.items[action.path];
-    const list = map.lists[item.list];
-    if (!list) return;
-    await api.syncEditors();
-    const values = api.getValues(item.list);
-    if (!Array.isArray(values) || values.length !== list.count) return;
-    if (action.action === "add") {
-      if (!list.canAdd) return;
-      // On a phone, + next to a card or circle (an item inside a block): a new
-      // one that looks like this one, right on the site, ready to tap and change.
-      // An empty one would show nothing to tap.
-      if (window.matchMedia(PHONE_QUERY).matches && item.list.includes(".") && !list.blocks && values[item.index] != null) {
-        const next = [...values];
-        next.splice(item.index + 1, 0, JSON.parse(JSON.stringify(values[item.index])));
-        api.setValue(item.list, next);
-        registerChange();
-        toast.success(t("Added. Tap its text or photo to change it."), { duration: 5000 });
-        return;
-      }
-      if (list.blocks && list.blocks.length === 0) return;
-      if (list.blocks && list.blocks.length > 1) {
-        setAddBlock({ list: item.list, index: item.index + 1, label: list.label, blocks: list.blocks });
-      } else {
-        await insertItem(item.list, item.index + 1, list.blocks?.[0]?.name);
-      }
-      return;
-    }
-    if (action.action === "copy") {
-      if (!list.canAdd || item.once) return;
-      const next = [...values];
-      next.splice(item.index + 1, 0, JSON.parse(JSON.stringify(values[item.index])));
-      api.setValue(item.list, next);
-      registerChange();
-      return;
-    }
-    if (action.action === "remove") {
-      if (!list.canRemove) return;
-      const before = values;
-      api.setValue(item.list, values.filter((_, index) => index !== item.index));
-      registerChange();
-      toast.success(t("\"{label}\" removed.", { label: item.label }), {
-        action: {
-          label: t("Undo"),
-          onClick: () => {
-            formApiRef.current?.setValue(item.list, before);
-            registerChange();
-          },
-        },
-        duration: 8000,
-      });
-      return;
-    }
-    if (action.action === "move" && action.to) {
-      const to = map.items[action.to].index;
-      const next = [...values];
-      const [moved] = next.splice(item.index, 1);
-      next.splice(to, 0, moved);
-      api.setValue(item.list, next);
-      registerChange();
-    }
-  }, [insertItem, registerChange]);
   const previewData = useMemo(() => {
     if (!previewUrl || !previewValues) return null;
     try {
@@ -927,6 +817,8 @@ export function Entry({
       editHistory.markSaved(contentObject, draftKeyAtSave);
       if (submitStartChangeVersion === changeVersionRef.current) {
         setHasRegisteredChanges(false);
+        // Nothing changed while saving: the button goes back to "Saved".
+        formApiRef.current?.markSaved(contentObject);
       }
     } catch (error: unknown) {
       if (error instanceof Error) {
@@ -1584,8 +1476,5 @@ export function Entry({
   );
 };
 
-// Wide enough for the form and the preview side by side (Tailwind's xl).
-const PHONE_QUERY = "(max-width: 767px)";
 const flattenContent = (items: any[]): any[] =>
   items.flatMap((item) => (item?.type === "group" ? flattenContent(item.items ?? []) : [item]));
-const isWideScreen = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches;

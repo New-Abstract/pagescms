@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { Loader } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -223,7 +224,7 @@ const EditComponent = (props: any) => {
     : null;
   const placeholder = isReadonly
     ? undefined
-    : field.options?.placeholder || "Select...";
+    : field.options?.placeholder || t("Choose...");
 
   const handleValueChange = (nextValue: Option[] | Option | null) => {
     if (isReadonly) return;

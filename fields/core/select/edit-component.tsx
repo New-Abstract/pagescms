@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 import {
@@ -84,7 +85,7 @@ const EditComponent = (props: any) => {
 
   const placeholder = isReadonly
     ? undefined
-    : field.options?.placeholder || "Select...";
+    : field.options?.placeholder || t("Choose...");
 
   const handleValueChange = (nextValue: Option[] | Option | null) => {
     if (isReadonly) return;

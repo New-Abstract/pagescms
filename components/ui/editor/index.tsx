@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { type HTMLAttributes, useEffect, useRef, useState } from "react";
 import { type Editor as TiptapEditor } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
@@ -953,7 +954,7 @@ export function Editor({
                   value={activeState.blockType}
                   onChange={(event) => setBlockType(event.target.value as BlockType)}
                   disabled={disabled}
-                  aria-label="Block style"
+                  aria-label={t("Text style")}
                   className="h-7 w-full appearance-none rounded-md border border-transparent bg-transparent px-2 pr-5.5 text-sm shadow-none outline-none hover:bg-accent focus-visible:outline-none focus-visible:ring-0 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {blockOptions.map((option) => (
@@ -989,8 +990,8 @@ export function Editor({
             {isOnImage ? (
               <button
                 type="button"
-                aria-label="Image alt text"
-                title="Image alt text"
+                aria-label={t("Describe the photo")}
+                title={t("Describe the photo")}
                 aria-pressed={showAltInput}
                 onClick={toggleAltInput}
                 disabled={disabled}
@@ -1055,7 +1056,7 @@ export function Editor({
               <input
                 id="image-alt"
                 type="text"
-                placeholder="Describe image"
+                placeholder={t("Describe the photo")}
                 value={imageAltText}
                 onChange={(event) => setImageAltText(event.target.value)}
                 onKeyDown={(event) => {

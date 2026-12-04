@@ -30,6 +30,7 @@ const PHONE_HEIGHT = 844;
 import type { PreviewSelection } from "@/lib/preview-select";
 import type { EditMap } from "@/lib/preview-edit";
 import { t } from "@/lib/i18n";
+import { PHONE_QUERY } from "@/hooks/use-phone";
 
 export type PreviewConfig = string | { url: string; label?: string } | undefined | null;
 
@@ -91,7 +92,7 @@ export function EntryPreview({
   // "Computer" still shows the laptop page, scaled down in true proportions.
   const [isNarrow, setIsNarrow] = useState(false);
   useEffect(() => {
-    const query = window.matchMedia("(max-width: 639px)");
+    const query = window.matchMedia(PHONE_QUERY);
     const update = () => {
       setIsNarrow(query.matches);
       if (query.matches) setDevice("phone");

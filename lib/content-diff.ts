@@ -69,8 +69,13 @@ const itemTitle = (fields: Field[] | undefined, value: unknown): string | null =
   if (!fields || !value || typeof value !== "object") return null;
   for (const field of fields) {
     if (field.hidden || field.list) continue;
-    if (field.type !== "string" && field.type !== "text") continue;
-    const text = (value as Record<string, unknown>)[field.name];
+    let text = (value as Record<string, unknown>)[field.name];
+    // A text in more languages ({ nl: "Bruiloft", de: "Hochzeit" }): the first one filled in.
+    const languages = field.type === "object" && Array.isArray(field.fields) && field.fields.length > 0
+      && field.fields.every((child) => child && (child.type === "string" || child.type === "text") && !child.list);
+    if (languages && text && typeof text === "object") {
+      text = (field.fields as Field[]).map((child) => (text as Record<string, unknown>)[child.name]).find((inner) => typeof inner === "string" && inner.trim());
+    } else if (field.type !== "string" && field.type !== "text") continue;
     if (typeof text === "string" && text.trim()) {
       const clean = text.replace(/\s+/g, " ").trim();
       return clean.length > 40 ? `${clean.slice(0, 39)}…` : clean;
@@ -187,6 +192,34 @@ export const diffContent = (
           );
         });
         return;
+      }
+      // Only added or only removed items: name just those ("New: Wedding"),
+      // not the whole list. The values stay the whole list, so putting it back is safe.
+      if (isItemList) {
+        const key = (item: unknown) => JSON.stringify(item ?? null);
+        const left = new Map<string, number>();
+        listA.forEach((item) => left.set(key(item), (left.get(key(item)) ?? 0) + 1));
+        const added: string[] = [];
+        listB.forEach((item, index) => {
+          const count = left.get(key(item)) ?? 0;
+          if (count > 0) left.set(key(item), count - 1);
+          else added.push(itemLabel(field, item, index));
+        });
+        const removed: string[] = [];
+        listA.forEach((item, index) => {
+          if ((left.get(key(item)) ?? 0) > 0) {
+            removed.push(itemLabel(field, item, index));
+            left.set(key(item), (left.get(key(item)) ?? 0) - 1);
+          }
+        });
+        if (listB.length > listA.length && removed.length === 0 && added.length > 0) {
+          changes.push({ path, label: labels.join(" · "), beforeValue: a, afterValue: b, before: "", after: t("New: {names}", { names: shorten(added.join(", ")) }) });
+          return;
+        }
+        if (listB.length < listA.length && added.length === 0 && removed.length > 0) {
+          changes.push({ path, label: labels.join(" · "), beforeValue: a, afterValue: b, before: shorten(removed.join(", ")), after: t("Removed") });
+          return;
+        }
       }
       return push(field, path, labels, a, b);
     }
