@@ -63,6 +63,14 @@ Google en delen). Opgemaakte tekst opent ook daar. Op de computer blijft het zoa
   onderdeel. Een nieuw onderdeel begint als kopie van het aangetikte, zodat er meteen iets
   te zien en aan te tikken is.
 
+- **+ Blok toevoegen** (tussen de blokken van een pagina): de klant kiest een blok in een
+  venster onderin. Het blok komt meteen op de site met voorbeeldteksten ("Tik hier en typ:
+  Kop"), de site scrolt ernaartoe en het eerste tekstvak gaat open. Links, ankers en velden
+  met "(mag leeg)" blijven leeg. Zolang er nog een voorbeeldtekst op de pagina staat, weigert
+  **Zet online** met uitleg. Scrollen naar het nieuwe blok vraagt de `preview.html` uit de
+  kit (`nadruk` in het bericht `pagescms:preview`); een oudere preview werkt ook, maar
+  scrolt dan niet mee.
+
 ## Lijsten op de telefoon
 
 Velden in een lijst kunnen deze sleutels krijgen:

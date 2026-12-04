@@ -298,3 +298,68 @@ export const findFieldAtPath = (
   }
   return current;
 };
+
+/** Fields that must stay empty in a new block: addresses, anchors, codes, optional extras. */
+const KEEP_EMPTY = /link|url|anker|anchor|e-?mail|telefoon|phone|whatsapp|nummer|number|code|kleur|color|hint|knoptekst|mag leeg|optional/i;
+
+/**
+ * Webstudio phone: a new block gets example texts ("Tik hier en typ: Kop"), so
+ * it shows up on the site straight away and can be tapped there. An empty
+ * block would show nothing. Returns the first text to open, if any.
+ * Only plain texts are filled; links, anchors and "(mag leeg)" fields stay empty.
+ */
+export const fillExampleTexts = (
+  fields: Field[] | undefined,
+  value: Record<string, unknown>,
+  basePath: string,
+  example: (label: string) => string,
+  initializeState: (fields: Field[] | undefined, content?: Record<string, unknown>) => Record<string, unknown>,
+  /** The language shown now (its label, e.g. "Nederlands"): only that one gets an example. */
+  language?: string,
+): string | null => {
+  let first: string | null = null;
+  const labelOf = (field: Field) => String(typeof field.label === "string" && field.label ? field.label : field.name).replace(/\s*\(.*?\)\s*/g, " ").trim();
+  const isText = (field: Field) => (field.type === "string" || field.type === "text") && !field.list;
+  for (const field of fields ?? []) {
+    if (!field?.name || field.hidden || field.readonly) continue;
+    const label = typeof field.label === "string" ? field.label : "";
+    if (KEEP_EMPTY.test(field.name) || KEEP_EMPTY.test(label) || KEEP_EMPTY.test(String(field.description ?? ""))) continue;
+    const path = `${basePath}.${field.name}`;
+    const current = value[field.name];
+    if (isText(field)) {
+      if (current == null || current === "") {
+        value[field.name] = example(labelOf(field));
+        first ??= path;
+      }
+    } else if (field.type === "rich-text" && !field.list) {
+      if (current == null || current === "") value[field.name] = `<p>${example(labelOf(field))}</p>`;
+    } else if (field.type === "object" && Array.isArray(field.fields)) {
+      const children = field.fields as Field[];
+      // One text per language ({ nl, de }): each language gets the example of the field itself.
+      const languages = !field.list && children.length > 1 && children.every((child) => isText(child as Field));
+      if (field.list) {
+        // A list of cards inside the block: start with one, so there is something to see.
+        if (Array.isArray(current) && current.length === 0) {
+          const item = initializeState(children, {});
+          const inner = fillExampleTexts(children, item, `${path}.0`, example, initializeState, language);
+          if (inner) { current.push(item); first ??= inner; }
+        }
+      } else if (current && typeof current === "object") {
+        if (languages) {
+          // Only the language on screen: the client types that one now.
+          const child = children.find((item) => item.label === language) ?? children[0];
+          const text = (current as Record<string, unknown>)[child.name];
+          if (text == null || text === "") {
+            (current as Record<string, unknown>)[child.name] = example(labelOf(field));
+            first ??= path;
+          }
+        } else if (!children.some((child) => child.type === "link" || /link|url/i.test(child.name))) {
+          // A button needs an address first: leave a group with a link empty.
+          const inner = fillExampleTexts(children, current as Record<string, unknown>, path, example, initializeState, language);
+          first ??= inner;
+        }
+      }
+    }
+  }
+  return first;
+};

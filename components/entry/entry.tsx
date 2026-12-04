@@ -336,6 +336,8 @@ export function Entry({
     return () => query.removeEventListener("change", update);
   }, []);
   const [phoneText, setPhoneText] = useState<PhoneTextEdit | null>(null);
+  // Phone: a new block opens its first text right away (see usePreviewEditing).
+  const openTextRef = useRef<((field: string) => void) | null>(null);
   // Click-to-edit: something was clicked in the preview.
   // A photo tapped in the preview: replace it right there.
   const [previewPhoto, setPreviewPhoto] = useState<{ field: Field; path: string; current: string } | null>(null);
@@ -360,6 +362,7 @@ export function Entry({
     setTapHint,
     setIsPreviewOpenMobile,
     setPreviewPhoto,
+    openTextRef,
   });
   const hasChangesRef = useRef(false);
   // Something on the site that belongs to another part (the hero of the
@@ -485,6 +488,7 @@ export function Entry({
     const found = await selectInForm(form, selection);
     if (!found) toast.info(t("This part can't be changed here."));
   }, [config.object, editMapRef, entryFields, goToOther, name, schema?.name]);
+  openTextRef.current = (field: string) => { void handlePreviewSelect({ field }); };
 
   // On a phone: no typing in the small site itself (a tapped text opens in
   // the big box), but the + and remove buttons of blocks and items stay.
@@ -836,6 +840,13 @@ export function Entry({
   const isLiveBranch = config.branch === defaultBranch && !isConceptBranch(config.branch);
   const [pendingSave, setPendingSave] = useState<{ values: Record<string, unknown>; changes: ContentChange[] } | null>(null);
   const requestSave = (values: Record<string, unknown>) => {
+    // A new block still says "Tik hier en typ: ...": don't put that on the website.
+    const example = t("Tap here and type: {label}", { label: "" });
+    if (JSON.stringify(values).includes(example)) {
+      toast.error(t("There is still an example text on the page (\"{text}\"). Tap it and type your own text, or remove the block.", { text: `${example}…` }), { duration: 8000 });
+      return;
+    }
+    toast.dismiss();
     const saved = editHistory.getSaved();
     if (!isLiveBranch || !saved || path === ".pages.yml") return onSubmit(values);
     const changes = diffContent(entryFields as Field[], saved, values);
