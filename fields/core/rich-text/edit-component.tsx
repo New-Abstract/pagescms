@@ -79,6 +79,10 @@ type FieldOptions = {
 };
 
 // How long after the last keystroke the live preview gets the new text.
+
+/** Nothing typed yet: no value, or the empty paragraph the editor starts with. */
+const isBlankEditorValue = (value: unknown) =>
+  value == null || (typeof value === "string" && /^(\s|<p>(\s|<br\s*\/?>)*<\/p>)*$/.test(value));
 const PREVIEW_SYNC_DELAY_MS = 350;
 
 type EditProps = {
@@ -726,6 +730,8 @@ const EditComponent = forwardRef(
               value={editorValue}
               onChange={(nextValue) => {
                 if (nextValue === syncedEditorValueRef.current) return;
+                // An empty text becomes an empty paragraph in the editor: not a change.
+                if (isBlankEditorValue(nextValue) && isBlankEditorValue(syncedEditorValueRef.current)) return;
                 if (!editorDirtyRef.current && name) {
                   // Mark field dirty immediately without running full source/editor transforms on every keystroke.
                   const currentValue = form.getValues(name);

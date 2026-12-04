@@ -933,9 +933,16 @@ export function Entry({
     router.replace(`/${config.owner}/${config.repo}/${encodeURIComponent(config.branch)}/collection/${encodeURIComponent(name)}/edit/${encodeURIComponent(newPath)}`);
   }, [config.branch, config.owner, config.repo, entryApiUrl, mutate, name, router, schemaType]);
 
+  // Phone: just the name (VW Golf), not '"VW Golf" bewerken' cut off after a few letters.
+  const titleNode = useMemo(() => {
+    const quotedName = displayTitle.match(/["“](.+)["”]/)?.[1];
+    return quotedName
+      ? <><span className="md:hidden">{quotedName}</span><span className="max-md:hidden">{displayTitle}</span></>
+      : displayTitle;
+  }, [displayTitle]);
   const breadcrumbNode = useMemo(() => {
     if (!schema) {
-      return <BreadcrumbPage className="font-semibold truncate">{displayTitle}</BreadcrumbPage>;
+      return <BreadcrumbPage className="font-semibold truncate">{titleNode}</BreadcrumbPage>;
     }
 
     const groupTrail: GroupTrailItem[] = Array.isArray(schema.groupTrail)
@@ -954,7 +961,7 @@ export function Entry({
             </Fragment>
           ))}
           <BreadcrumbItem className="truncate">
-            <BreadcrumbPage className="font-semibold truncate">{displayTitle}</BreadcrumbPage>
+            <BreadcrumbPage className="font-semibold truncate">{titleNode}</BreadcrumbPage>
           </BreadcrumbItem>
         </>
       );
@@ -982,7 +989,7 @@ export function Entry({
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem className="truncate">
-            <BreadcrumbPage className="font-semibold truncate">{displayTitle}</BreadcrumbPage>
+            <BreadcrumbPage className="font-semibold truncate">{titleNode}</BreadcrumbPage>
           </BreadcrumbItem>
         </>
       );
@@ -1057,11 +1064,11 @@ export function Entry({
         )}
 
         <BreadcrumbItem className="truncate">
-          <BreadcrumbPage className="font-semibold truncate">{displayTitle}</BreadcrumbPage>
+          <BreadcrumbPage className="font-semibold truncate">{titleNode}</BreadcrumbPage>
         </BreadcrumbItem>
       </>
     );
-  }, [config.branch, config.owner, config.repo, displayTitle, name, path, schema, schemaType]);
+  }, [config.branch, config.owner, config.repo, titleNode, name, path, schema, schemaType]);
   const isCreationBlocked = !path && schemaType === "collection" && !canCreate;
   const showHeaderActions = error !== "Not found" && !isCreationBlocked;
   const headerActionsNode = useMemo(() => {
