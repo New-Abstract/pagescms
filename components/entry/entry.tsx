@@ -433,16 +433,38 @@ export function Entry({
     // On a phone a plain text opens in the big box; the site stays in view.
     if (api && selection.field && window.matchMedia(SHEET_QUERY).matches) {
       const values = (api.getValues() as Record<string, unknown>) || {};
-      const textPath = [selection.field, selection.field.replace(/\.[^.]+$/, "")]
-        .find((candidate) => {
-          const field = findFieldAtPath(entryFields as Field[], values, candidate);
-          return field && (field.type === "string" || field.type === "text") && !field.readonly && !field.list
-            && (api.getValues(candidate) == null || typeof api.getValues(candidate) === "string");
-        });
+      const fieldAt = (at: string) => findFieldAtPath(entryFields as Field[], values, at);
+      const isText = (field?: Field | null) =>
+        Boolean(field && (field.type === "string" || field.type === "text") && !field.readonly && !field.list);
+      // A text in more languages ({ nl, de }): the language chosen above the
+      // form, the same one the website shows.
+      const languageFields = (field?: Field | null) =>
+        field?.type === "object" && Array.isArray(field.fields) && field.fields.length > 1 && field.fields.every((child) => isText(child as Field))
+          ? (field.fields as Field[])
+          : null;
+      const chosenLanguage = document.querySelector('[data-language-switch] [role="radio"][aria-checked="true"]')?.textContent?.trim();
+      let textPath: string | undefined;
+      for (const candidate of [selection.field, selection.field.replace(/\.[^.]+$/, "")]) {
+        const field = fieldAt(candidate);
+        const current = api.getValues(candidate);
+        if (isText(field) && (current == null || typeof current === "string")) { textPath = candidate; break; }
+        const languages = languageFields(field);
+        if (languages) {
+          const child = languages.find((item) => item.label === chosenLanguage) ?? languages[0];
+          textPath = `${candidate}.${child.name}`;
+          break;
+        }
+      }
       if (textPath) {
-        const field = findFieldAtPath(entryFields as Field[], values, textPath)!;
+        const field = fieldAt(textPath)!;
         const current = api.getValues(textPath);
-        const label = typeof field.label === "string" && field.label ? field.label : t("Text");
+        const parentPath = textPath.replace(/\.[^.]+$/, "");
+        const parent = parentPath !== textPath ? fieldAt(parentPath) : null;
+        const own = typeof field.label === "string" && field.label ? field.label : t("Text");
+        // "Kop · Nederlands" instead of only "Nederlands".
+        const label = languageFields(parent) && typeof parent?.label === "string" && parent.label
+          ? `${parent.label} · ${own}`
+          : own;
         // Part of a card or circle in a list (not a whole block): + and remove in the box.
         const map = editMapRef.current;
         const itemPath = selection.path && map?.items[selection.path] ? selection.path
@@ -795,6 +817,8 @@ export function Entry({
       editHistory.markSaved(contentObject, draftKeyAtSave);
       if (submitStartChangeVersion === changeVersionRef.current) {
         setHasRegisteredChanges(false);
+        // Nothing changed while saving: the button goes back to "Saved".
+        formApiRef.current?.markSaved(contentObject);
       }
     } catch (error: unknown) {
       if (error instanceof Error) {

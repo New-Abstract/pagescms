@@ -28,6 +28,9 @@ export type EntryFormApi = {
   syncEditors: () => Promise<void>;
   /** Loads other values into the whole form (undo, redo, unsaved work from last time). */
   restore: (values: Record<string, unknown>) => void;
+  /** After a save: the saved values become the form's starting point, so
+   *  nothing is left to save (unless something was typed while saving). */
+  markSaved: (saved: Record<string, unknown>) => void;
 };
 
 const EntryForm = ({
@@ -136,6 +139,10 @@ const EntryForm = ({
         for (const hook of Array.from(beforeSubmitHooksRef.current.values())) await hook();
       },
       restore: (values) => form.reset(values as any, { keepDefaultValues: true }),
+      markSaved: (saved) => {
+        if (JSON.stringify(form.getValues()) !== JSON.stringify(saved)) return;
+        form.reset(saved as any, { keepValues: true });
+      },
     };
     return () => {
       formApiRef.current = null;

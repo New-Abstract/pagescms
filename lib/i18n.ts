@@ -106,6 +106,12 @@ const nl: Dictionary = {
   "Add an entry": "Nieuw toevoegen",
   "Add entry": "Nieuw toevoegen",
   "Search": "Zoeken",
+  "Search...": "Zoeken...",
+  "Choose...": "Kies...",
+  "New: {names}": "Nieuw: {names}",
+  "Text style": "Tekststijl",
+  "No photo": "Geen foto",
+  "Show or hide the menu": "Menu tonen of verbergen",
   "No entries": "Nog niets toegevoegd",
 
   // Navigation and account
