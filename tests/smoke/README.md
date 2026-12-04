@@ -10,8 +10,8 @@ Hij doet wat een klant elke dag doet, en wordt rood als dat stuk is:
 5. Een nieuwsbericht dupliceren (titel krijgt "(kopie)", wordt een nieuw bestand)
 6. Een foto uploaden met een naam die al bestaat: Allebei houden, Vervangen, Overslaan
 7. Telefoon: startscherm met grote knop, onderbalk en "Zeg het maar"; Meer en de lijst passen op het scherm
-8. Telefoon: bewerken met de balk Bewerken / Voorbeeld / Opslaan
-8b. Telefoon: Website aanpassen toont de site zelf met "Tik op een tekst of foto"
+8. Telefoon: vaste gegevens bewerken met de balk Bewerken / Voorbeeld / Opslaan
+8b. Telefoon: een pagina opent als de site zelf, met "Tik op een tekst of foto" en de paginakiezer
 9. De bezoekersteller van de websites antwoordt
 10. De kit voor de klantsites (`/kit/v1/...`) wordt geserveerd
 11. Geen JavaScript-fouten in de pagina's

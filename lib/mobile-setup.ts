@@ -42,6 +42,8 @@ export type MobileSetup = {
 
 /** Query parameter that opens a page preview on a phone, ready to tap. */
 export const TAP_PARAM = "tik";
+/** With TAP_PARAM: open this field straight away (it was tapped on another page). */
+export const TAP_FIELD_PARAM = "veld";
 export type TapMode = "tekst" | "foto";
 
 const flatten = (items: any[]): any[] =>
@@ -54,6 +56,10 @@ export const looksLikePages = (item: any) =>
 export const looksLikeDetails = (item: any) =>
   /gegevens|contact|openingstijd|instelling|setting|algemeen|general|details|footer|adres|address|bedrijf|company/i
     .test(`${item?.name ?? ""} ${item?.label ?? ""}`);
+
+/** A page of the website: on a phone it opens as the site itself, ready to tap. */
+export const isWebsitePage = (item: any) =>
+  Boolean(item?.preview) && (item.type === "collection" ? looksLikePages(item) : !looksLikeDetails(item));
 
 const kindOf = (item: any): MobileItem["kind"] => {
   if (item.type === "collection") return looksLikePages(item) ? "page" : "list";
