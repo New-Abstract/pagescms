@@ -611,7 +611,8 @@ iframe[hidden] { visibility: hidden; display: block; }
         var b = document.querySelector('[data-pcms-path="' + String(pad).replace(/"/g, '') + '"]');
         if (!b) return;
         var r = b.getBoundingClientRect();
-        if (r.top < 0 || r.top > window.innerHeight - 80) b.scrollIntoView({ block: 'start', behavior: 'instant' });
+        // Niet onder een vaste menubalk bovenin: een kwart van boven in beeld.
+        if (r.top < 80 || r.top > window.innerHeight - 80) window.scrollBy({ top: r.top - window.innerHeight * 0.25, behavior: 'instant' });
         // Een kaart in een rij die opzij schuift: die rij meeschuiven.
         else if (r.left < 0 || r.right > window.innerWidth) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
         kies(b);
@@ -732,6 +733,8 @@ iframe[hidden] { visibility: hidden; display: block; }
     } else return;
     if (Array.isArray(d.media)) media = d.media;
     edit = d.edit && typeof d.edit === 'object' ? d.edit : null;
+    // Een nieuw blok (op de telefoon): erheen scrollen en het aanwijzen.
+    if (typeof d.nadruk === 'string') nadruk = d.nadruk;
     entryNaam = String((d.entry && d.entry.name) || '');
     bouw();
   });

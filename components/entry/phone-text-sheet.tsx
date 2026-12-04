@@ -40,12 +40,14 @@ export function PhoneTextSheet({
   useEffect(() => {
     if (!edit) return;
     setValue(edit.value);
-    // Cursor at the end, ready to type.
+    // Cursor at the end, ready to type. An example text of a new block
+    // ("Tik hier en typ: Kop") is selected, so typing replaces it.
+    const isExample = edit.value.startsWith(t("Tap here and type: {label}", { label: "" }));
     const timer = window.setTimeout(() => {
       const box = boxRef.current;
       if (!box) return;
       box.focus();
-      box.setSelectionRange(box.value.length, box.value.length);
+      box.setSelectionRange(isExample ? 0 : box.value.length, box.value.length);
     }, 250);
     return () => window.clearTimeout(timer);
   }, [edit]);

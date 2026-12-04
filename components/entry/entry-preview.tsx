@@ -16,6 +16,7 @@
  *   and { type: "pagescms:block", ... } to add, move, copy or remove a block.
  */
 
+import { PREVIEW_FOCUS_EVENT } from "./use-preview-editing";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, Monitor, RotateCw, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -170,9 +171,13 @@ export function EntryPreview({
   const latest = useRef({ entry, data, media, edit });
   latest.current = { entry, data, media, edit };
 
+  // A block to scroll to and highlight with the next update (a new block on a phone).
+  const focusRef = useRef<string | null>(null);
   const send = useCallback(() => {
     const target = iframeRef.current?.contentWindow;
     if (!target || !latest.current.data) return;
+    const nadruk = focusRef.current ?? undefined;
+    focusRef.current = null;
     target.postMessage(
       {
         type: "pagescms:preview",
@@ -181,10 +186,21 @@ export function EntryPreview({
         data: latest.current.data,
         media: latest.current.media,
         edit: latest.current.edit ?? undefined,
+        nadruk,
       },
       targetOrigin,
     );
   }, [targetOrigin]);
+  useEffect(() => {
+    const onFocus = (event: Event) => {
+      const path = (event as CustomEvent<string>).detail;
+      if (typeof path !== "string") return;
+      // Goes along with the next update, which brings the new block itself.
+      focusRef.current = path;
+    };
+    window.addEventListener(PREVIEW_FOCUS_EVENT, onFocus);
+    return () => window.removeEventListener(PREVIEW_FOCUS_EVENT, onFocus);
+  }, []);
 
   // The preview page says when it is ready to receive data.
   useEffect(() => {

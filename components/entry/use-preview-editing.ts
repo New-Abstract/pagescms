@@ -7,6 +7,7 @@ import { initializeState } from "@/lib/schema";
 import { selectInForm } from "@/lib/preview-select";
 import {
   buildEditMap,
+  fillExampleTexts,
   findFieldAtPath,
   newListItem,
   parsePreviewBlockAction,
@@ -18,6 +19,9 @@ import type { TapMode } from "@/lib/mobile-setup";
 import type { EntryFormApi } from "./entry-form";
 
 import { SHEET_QUERY, isWideScreen } from "@/hooks/use-phone";
+
+/** Asks the preview to scroll to and highlight a block (detail: its path, e.g. "secties.3"). */
+export const PREVIEW_FOCUS_EVENT = "webstudio:preview-focus";
 
 /**
  * Editing straight in the live preview (typing, photos, adding, moving,
@@ -35,6 +39,7 @@ export function usePreviewEditing({
   setTapHint,
   setIsPreviewOpenMobile,
   setPreviewPhoto,
+  openTextRef,
 }: {
   entryFields: unknown;
   previewUrl: string | null | undefined;
@@ -46,6 +51,8 @@ export function usePreviewEditing({
   setTapHint: Dispatch<SetStateAction<TapMode | null>>;
   setIsPreviewOpenMobile: Dispatch<SetStateAction<boolean>>;
   setPreviewPhoto: Dispatch<SetStateAction<{ field: Field; path: string; current: string } | null>>;
+  /** Phone: open the big text box for this field (set by the entry screen). */
+  openTextRef?: MutableRefObject<((field: string) => void) | null>;
 }) {
   // Editing straight in the preview: typing in a text, and adding, moving,
   // copying or removing blocks. The preview only says what changed; the form
@@ -122,12 +129,32 @@ export function usePreviewEditing({
     if (!Array.isArray(values) || !field) return;
     const item = newListItem(field, blockName, initializeState);
     if (!item) return;
+    // On a phone the site stays open: the new block gets example texts so it
+    // shows up right away, the site scrolls to it, and its first text opens.
+    const onPhone = window.matchMedia(SHEET_QUERY).matches && Boolean(openTextRef);
+    let firstText: string | null = null;
+    if (onPhone) {
+      const block = field.type === "block" ? field.blocks?.find((entry) => entry.name === blockName) : null;
+      const itemFields = (block ? block.fields : field.fields) as Field[] | undefined;
+      const language = document.querySelector('[data-language-switch] [role="radio"][aria-checked="true"]')?.textContent?.trim();
+      firstText = fillExampleTexts(itemFields, item, `${list}.${index}`, (label) => t("Tap here and type: {label}", { label }), initializeState, language);
+    }
     const next = [...values];
     next.splice(index, 0, item);
     api.setValue(list, next);
     registerChange();
-    void openNewItem(`${list}.${index}`);
-  }, [entryFields, formApiRef, openNewItem, registerChange]);
+    if (!onPhone) {
+      void openNewItem(`${list}.${index}`);
+      return;
+    }
+    window.dispatchEvent(new CustomEvent(PREVIEW_FOCUS_EVENT, { detail: `${list}.${index}` }));
+    if (firstText) {
+      const path = firstText;
+      window.setTimeout(() => openTextRef?.current?.(path), 400);
+    } else {
+      toast.success(t("Added. Tap its text or photo to change it."), { duration: 5000 });
+    }
+  }, [entryFields, formApiRef, openNewItem, openTextRef, registerChange]);
 
   const handlePreviewBlock = useCallback(async (data: unknown) => {
     const api = formApiRef.current;
