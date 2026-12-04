@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { t } from "@/lib/i18n";
@@ -18,16 +19,20 @@ export type PhoneTextEdit = {
   value: string;
   /** One line (a heading, a button) or more lines (a paragraph). */
   multiline: boolean;
+  /** The text is part of a card or circle in a list: add another or remove it. */
+  item?: { path: string; label: string; canAdd: boolean; canRemove: boolean };
 };
 
 export function PhoneTextSheet({
   edit,
   onClose,
   onDone,
+  onItem,
 }: {
   edit: PhoneTextEdit | null;
   onClose: () => void;
   onDone: (path: string, value: string) => void;
+  onItem?: (action: "add" | "remove", path: string) => void;
 }) {
   const [value, setValue] = useState("");
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -79,6 +84,32 @@ export function PhoneTextSheet({
             enterKeyHint={edit?.multiline ? "enter" : "done"}
             className="w-full resize-none rounded-2xl border bg-background p-4 text-lg leading-relaxed outline-none focus:border-primary focus:ring-2 focus:ring-primary/30"
           />
+          {edit?.item && onItem && (edit.item.canAdd || edit.item.canRemove) && (
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {edit.item.canAdd && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-12 gap-2 text-base"
+                  onClick={() => { done(); onItem("add", edit.item!.path); }}
+                >
+                  <Plus className="size-5" />
+                  {t("Add another")}
+                </Button>
+              )}
+              {edit.item.canRemove && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-12 gap-2 text-base text-destructive"
+                  onClick={() => { onClose(); onItem("remove", edit.item!.path); }}
+                >
+                  <Trash2 className="size-5" />
+                  {t("Remove")}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </SheetContent>
     </Sheet>

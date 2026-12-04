@@ -50,6 +50,7 @@ export function MobileEditBar({
   isSaving,
   simple = false,
   isLive = false,
+  pageSwitch,
 }: {
   hasPreview: boolean;
   isPreviewOpen: boolean;
@@ -61,6 +62,8 @@ export function MobileEditBar({
   simple?: boolean;
   /** Saving puts it straight on the website (not a concept). */
   isLive?: boolean;
+  /** Simple mode, nothing to save yet: switch to another page (with the hint). */
+  pageSwitch?: React.ReactNode;
 }) {
   const keyboardOffset = useKeyboardOffset();
   const pathname = usePathname() ?? "";
@@ -117,7 +120,7 @@ export function MobileEditBar({
                 {isSaving ? <Loader2 className="size-5 animate-spin" /> : <Upload className="size-5" />}
                 {isSaving ? t("Saving") : isLive ? t("Put online") : t("Save")}
               </button>
-            ) : (
+            ) : pageSwitch ?? (
               <span className="min-w-0 flex-1 truncate px-1 text-[15px] text-muted-foreground">
                 {t("Tap a text or photo")}
               </span>

@@ -17,7 +17,7 @@ import type { Field } from "@/types/field";
 import type { TapMode } from "@/lib/mobile-setup";
 import type { EntryFormApi } from "./entry-form";
 
-import { isWideScreen } from "@/hooks/use-phone";
+import { SHEET_QUERY, isWideScreen } from "@/hooks/use-phone";
 
 /**
  * Editing straight in the live preview (typing, photos, adding, moving,
@@ -143,6 +143,17 @@ export function usePreviewEditing({
     if (!Array.isArray(values) || values.length !== list.count) return;
     if (action.action === "add") {
       if (!list.canAdd) return;
+      // On a phone, + next to a card or circle (an item inside a block): a new
+      // one that looks like this one, right on the site, ready to tap and change.
+      // An empty one would show nothing to tap.
+      if (window.matchMedia(SHEET_QUERY).matches && item.list.includes(".") && !list.blocks && values[item.index] != null) {
+        const next = [...values];
+        next.splice(item.index + 1, 0, JSON.parse(JSON.stringify(values[item.index])));
+        api.setValue(item.list, next);
+        registerChange();
+        toast.success(t("Added. Tap its text or photo to change it."), { duration: 5000 });
+        return;
+      }
       if (list.blocks && list.blocks.length === 0) return;
       if (list.blocks && list.blocks.length > 1) {
         setAddBlock({ list: item.list, index: item.index + 1, label: list.label, blocks: list.blocks });
