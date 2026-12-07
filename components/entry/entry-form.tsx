@@ -20,6 +20,8 @@ import { t } from "@/lib/i18n";
 import { BeforeSubmitHook, FieldWithReadonlyMeta, LANGUAGE_EVENT, Language, LanguageContext, RegisterBeforeSubmitHook, RenderFields, collectLanguages, isAdvancedField } from "./form/shared";
 import { ListField } from "./form/list-field";
 import { Fold, SingleField } from "./form/single-field";
+import { PhoneRowsSection, phoneLayout } from "./form/phone-rows";
+import { useIsPhone } from "@/hooks/use-phone";
 
 export type EntryFormApi = {
   getValues: (name?: string) => unknown;
@@ -117,6 +119,9 @@ const EntryForm = ({
     return () => subscription.unsubscribe();
   }, [form, onValuesChange, defaultValues]);
 
+  // Phone: simple fields become one calm overview with a tool per field.
+  const isPhone = useIsPhone();
+
   const beforeSubmitHooksRef = useRef<Map<string, BeforeSubmitHook>>(new Map());
 
   const registerBeforeSubmitHook = useCallback(
@@ -158,6 +163,20 @@ const EntryForm = ({
       inheritedReadonly = false,
       keyPrefix?: string,
     ): React.ReactNode[] => {
+      // Phone, top level: simple fields as rows in groups, the rest as before.
+      if (isPhone && !parentName && !inheritedReadonly) {
+        return phoneLayout(fields).map((part, index) =>
+          part.kind === "rows" ? (
+            <PhoneRowsSection
+              key={`__rows.${part.section.title ?? index}`}
+              section={part.section}
+              sectionKey={part.section.title ?? String(index)}
+            />
+          ) : (
+            renderOne(part.field)
+          ),
+        );
+      }
       const main: React.ReactNode[] = [];
       const advanced: React.ReactNode[] = [];
       const advancedNames: string[] = [];
@@ -229,7 +248,7 @@ const EntryForm = ({
         );
       }
     },
-    [onChangeRegistered],
+    [onChangeRegistered, isPhone],
   );
 
   const runBeforeValidationHooks = useCallback(async () => {

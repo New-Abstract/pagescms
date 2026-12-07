@@ -11,7 +11,7 @@ import "server-only";
 
 import { inArray, max, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { collaboratorTable, configTable, sessionTable, userTable } from "@/db/schema";
+import { collaboratorTable, configTable, sessionTable, siteSettingTable, userTable } from "@/db/schema";
 import { getLatestActivityPerSite } from "@/lib/activity";
 import type { ActivityEntry } from "@/lib/activity-shared";
 import { getSiteUrl } from "@/lib/deploy-watch";
@@ -53,8 +53,10 @@ const key = (owner: string, repo: string) => `${owner.toLowerCase()}/${repo.toLo
 
 /** Every site the CMS knows (opened once, or with a client), with its clients. */
 export const listSites = async (): Promise<AgencySite[]> => {
-  const [configs, collaborators, settings, latest] = await Promise.all([
+  const [configs, settingRows, collaborators, settings, latest] = await Promise.all([
     db.selectDistinct({ owner: configTable.owner, repo: configTable.repo }).from(configTable),
+    // Also sites made with "Nieuwe klant" that nobody opened yet.
+    db.select({ owner: siteSettingTable.owner, repo: siteSettingTable.repo }).from(siteSettingTable),
     db.select({
       owner: collaboratorTable.owner,
       repo: collaboratorTable.repo,
@@ -96,6 +98,7 @@ export const listSites = async (): Promise<AgencySite[]> => {
   };
 
   for (const row of configs) ensure(row.owner, row.repo);
+  for (const row of settingRows) ensure(row.owner, row.repo);
   for (const row of collaborators) {
     const site = ensure(row.owner, row.repo);
     if (site.clients.some((client) => client.email.toLowerCase() === row.email.toLowerCase())) continue;
