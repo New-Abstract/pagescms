@@ -2,7 +2,9 @@
 // app that OpenNext builds (.open-next/worker.js); this file only adds the
 // Crons (wrangler.jsonc "triggers"):
 // - every 5 minutes: put planned content online/offline ("Inplannen")
-// - every night 02:30 UTC: database backup to Cloudflare R2 (lib/backup.ts)
+// - every night 02:30 UTC: database backup to Cloudflare R2 (lib/backup.ts),
+//   then old Berichten (12 months) and Logboek lines (24 months) are removed
+//   (lib/retention.ts)
 // - 1st to 5th of the month, 08:00 UTC: the monthly report mail to clients
 //   (lib/monthly-report.ts; days 2-5 only retry sites whose mail failed)
 // @ts-nocheck
