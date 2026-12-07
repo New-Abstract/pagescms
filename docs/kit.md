@@ -15,7 +15,7 @@ Welke bestanden een site ophaalt, staat in de package.json van de site onder `"w
 ## Regels
 
 - **Alleen achterwaarts verenigbaar in v1.** Een site die vandaag werkt, moet na een wijziging hier nog steeds werken, met zijn eigen `render.js`, `.pages.yml` en content. Moet er iets breken, maak dan `public/kit/v2/` en zet sites één voor één over (`VERSIE` in kit.js).
-- **Pas het startpakket mee aan** (`/mnt/project-files/webstudio/startpakket` en de zip), zodat een nieuwe site met dezelfde versie begint.
+- **Pas het startpakket mee aan** (`public/kit/startpakket/`, dat "Nieuwe klant" gebruikt, en `/mnt/project-files/webstudio/startpakket` met de zip), zodat een nieuwe site met dezelfde versie begint. Zie `docs/nieuwe-klant.md`.
 - Lukt het ophalen niet (beheerscherm plat, fout bestand), dan bouwt de site met de kopie in zijn eigen repo. Een kapot JS-bestand wordt niet overgenomen (syntaxcontrole), net als een preview.html zonder `</html>` of zonder `renderSite`.
 - Een site kan het tijdelijk uitzetten met `KIT=uit` in Cloudflare Pages.
 - Lokaal de kopie in een site bijwerken: `node tools/kit.js` (of `npm run kit`) en committen.
