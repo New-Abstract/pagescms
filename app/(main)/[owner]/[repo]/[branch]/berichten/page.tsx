@@ -48,6 +48,9 @@ export default function Page() {
         formLabels={formLabels}
         showMailStatus={builderView}
       />
+      <p className="mt-6 mb-2 text-center text-xs text-muted-foreground">
+        {t("Messages are removed automatically after 12 months. Newsletter sign-ups stay.")}
+      </p>
     </div>
   );
 }

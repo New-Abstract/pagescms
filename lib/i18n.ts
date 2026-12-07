@@ -465,6 +465,7 @@ const nl: Dictionary = {
   // Messages (forms on the website)
   "Messages": "Berichten",
   "Messages from your website": "Berichten van je website",
+  "Messages are removed automatically after 12 months. Newsletter sign-ups stay.": "Berichten worden na 12 maanden vanzelf verwijderd. Aanmeldingen voor de nieuwsbrief blijven staan.",
   "Someone": "Iemand",
   "Unread": "Ongelezen",
   "Reply": "Beantwoorden",
@@ -705,6 +706,7 @@ const nl: Dictionary = {
 
   // Logboek (who changed what, when)
   "Log": "Logboek",
+  "The log keeps the last 24 months.": "Het logboek bewaart de laatste 24 maanden.",
   "{who} added {what}": "{who} voegde {what} toe",
   "{who} removed {what}": "{who} verwijderde {what}",
   "{who} renamed {what}": "{who} gaf {what} een nieuwe naam",

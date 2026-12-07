@@ -31,6 +31,17 @@ Wat het beheerscherm zelf regelt, en wat je moet weten als je iets aanpast.
 - Alle tabellen hebben Row Level Security aan (migratie 0022). Een nieuwe
   tabel? Zet RLS aan in dezelfde migratie; de Rooktest controleert dit.
 
+## Bewaartermijnen (AVG)
+- Elke nacht (02:30 UTC, samen met de back-up) worden oude gegevens
+  verwijderd (lib/retention.ts):
+  - Berichten van formulieren: na 12 maanden.
+  - Logboek: na 24 maanden.
+  - Nieuwsbriefaanmeldingen blijven staan tot de klant ze weghaalt.
+- Dit draait ook als de back-up nog uit staat. Back-ups zelf verlopen na
+  30 dagen, dus verwijderde gegevens zijn daarna ook uit de back-ups weg.
+- Kost niets extra: het is dezelfde nachtelijke Cron, met twee kleine
+  verwijderopdrachten in de database.
+
 ## Onderdelen
 - Dependabot opent maandelijks één gebundelde update-PR. Alleen mergen als de
   Rooktest groen is.

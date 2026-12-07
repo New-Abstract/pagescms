@@ -20,6 +20,9 @@ export default function Page() {
     <div className="max-w-screen-sm mx-auto flex-1 flex flex-col h-full w-full">
       <DocumentTitle title={formatRepoBranchTitle(t("Log"), config.owner, config.repo, config.branch)} />
       <ActivityLog owner={config.owner} repo={config.repo} branch={config.branch} />
+      <p className="mt-6 mb-2 text-center text-xs text-muted-foreground">
+        {t("The log keeps the last 24 months.")}
+      </p>
     </div>
   );
 }
