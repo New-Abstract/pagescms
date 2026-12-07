@@ -628,6 +628,8 @@ const nl: Dictionary = {
   "All texts": "Alles",
   "Which page?": "Welke pagina?",
   "Add another": "Nog een toevoegen",
+  "Tap here and type: {label}": "Tik hier en typ: {label}",
+  "There is still an example text on the page (\"{text}\"). Tap it and type your own text, or remove the block.": "Er staat nog een voorbeeldtekst op de pagina (\"{text}\"). Tik erop en typ je eigen tekst, of haal het blok weg.",
   "Added. Tap its text or photo to change it.": "Toegevoegd. Tik op de tekst of foto om hem te veranderen.",
   "Tap a page to change it.": "Tik op een pagina om hem aan te passen.",
   "Website": "Website",
