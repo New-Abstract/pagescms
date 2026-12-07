@@ -1,0 +1,22 @@
+{
+  "uitleg": "Het startpakket voor een nieuwe klantsite. 'Nieuwe klant' in het beheerscherm zet deze bestanden in de nieuwe repo. Sleutel = pad in de repo, waarde = bestand hier (vanaf /kit/). Vaste kit-bestanden komen uit v1, zodat er maar één kopie is.",
+  "bestanden": {
+    ".pages.yml": "startpakket/pages.yml",
+    ".gitignore": "startpakket/gitignore.txt",
+    "package.json": "startpakket/package.json",
+    "public/_headers": "startpakket/public/headers.txt",
+    "build.js": "v1/build.js",
+    "src/preview.html": "v1/preview.html",
+    "src/inplannen.js": "v1/inplannen.js",
+    "src/render.js": "startpakket/src/render.js",
+    "src/script.js": "startpakket/src/script.js",
+    "src/style.css": "startpakket/src/style.css",
+    "tools/kit.js": "v1/kit.js",
+    "tools/teksttest.js": "v1/teksttest.js",
+    "content/home.json": "startpakket/content/home.json",
+    "content/algemeen.json": "startpakket/content/algemeen.json",
+    "content/doorverwijzingen.json": "startpakket/content/doorverwijzingen.json",
+    "content/nieuws/2026-11-14-kerstbrood.json": "startpakket/content/nieuws/2026-11-14-kerstbrood.json",
+    "content/paginas/over-ons.json": "startpakket/content/paginas/over-ons.json"
+  }
+}
