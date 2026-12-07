@@ -1,6 +1,7 @@
 export const maxDuration = 30;
 
 import { type NextRequest } from "next/server";
+import { isPathInSchema } from "@/lib/schema-path";
 import { readFns } from "@/fields/registry";
 import { parse } from "@/lib/serialization";
 import { deepMap, getDateFromFilename, getFieldByPath, getSchemaByName, safeAccess } from "@/lib/schema";
@@ -37,7 +38,7 @@ export async function GET(
     const fields = searchParams.get("fields")?.split(",") || ["name"];
 
     const normalizedPath = normalizePath(path);
-    if (!normalizedPath.startsWith(schema.path)) throw createHttpError(`Invalid path "${path}" for collection "${params.name}".`, 400);
+    if (!isPathInSchema(normalizedPath, schema)) throw createHttpError(`Invalid path "${path}" for collection "${params.name}".`, 400);
 
     if (schema.subfolders === false) {
       if (normalizedPath !== schema.path) throw createHttpError(`Invalid path "${path}" for collection "${params.name}".`, 400);

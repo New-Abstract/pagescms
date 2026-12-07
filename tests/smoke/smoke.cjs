@@ -29,6 +29,21 @@ const step = async (name, fn) => {
 };
 const expect = (condition, message) => { if (!condition) throw new Error(message); };
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); };
+const crypto = require("crypto");
+const API = `${BASE}/api${SITE_PATH}`;
+const readJson = (file) => JSON.parse(fs.readFileSync(path.join(SITE, file), "utf8"));
+// The sha GitHub gives a file (what the fake GitHub checks on saving).
+const shaOf = (file) => {
+  const buffer = fs.readFileSync(path.join(SITE, file));
+  return crypto.createHash("sha1").update(`blob ${buffer.length}\0`).update(buffer).digest("hex");
+};
+// A request as a handy client would make it by hand, around the screen.
+const api = (method, url, body) => fetch(`${API}${url}`, {
+  method,
+  headers: { "content-type": "application/json", cookie: `better-auth.session_token=${encodeURIComponent(COOKIE)}` },
+  body: body ? JSON.stringify(body) : undefined,
+});
+const saveFile = (file, body) => api("POST", `/files/${encodeURIComponent(file)}`, { type: "content", ...body });
 const readHome = () => JSON.parse(fs.readFileSync(path.join(SITE, "content/home.json"), "utf8"));
 
 const newContext = async (browser, options) => {
@@ -226,6 +241,61 @@ const newContext = async (browser, options) => {
     await mobile.getByRole("button", { name: "Alles" }).waitFor();
     await mobile.getByRole("button", { name: "Welke pagina?" }).waitFor();
     await shot(mobile, "5b-telefoon-website");
+  });
+
+  console.log("Rechten van de klant (op de server)");
+  await step("Vastgezette velden blijven staan, ook via een omweg", async () => {
+    const file = "content/algemeen.json";
+    const before = readJson(file);
+    const response = await saveFile(file, {
+      name: "algemeen",
+      sha: shaOf(file),
+      content: {
+        ...before,
+        // The form always sends all seven days.
+        openingstijden: ["Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag"]
+          .map((dag) => before.openingstijden.find((regel) => regel.dag === dag) || { dag, tijden: "" }),
+        naam: "Bakkerij Rooktest", kvk: "99999999", pakket: "alles-gratis",
+      },
+    });
+    expect(response.ok, `Opslaan gaf ${response.status}: ${await response.text()}`);
+    const after = readJson(file);
+    expect(after.naam === "Bakkerij Rooktest", "Een gewoon veld werd niet opgeslagen.");
+    expect(after.kvk === "12345678", `Alleen-lezen veld is toch veranderd: ${after.kvk}`);
+    expect(after.pakket === "basis", `Verborgen veld is toch veranderd: ${after.pakket}`);
+  });
+
+  await step("Een blok dat maar één keer mag, kan niet twee keer", async () => {
+    const file = "content/home.json";
+    const before = readJson(file);
+    const hero = before.secties.find((sectie) => sectie.type === "bovenaan");
+    const response = await saveFile(file, { name: "home", sha: shaOf(file), content: { ...before, secties: [hero, ...before.secties] } });
+    const answer = await response.text();
+    expect(response.status === 400 && /keer|once/.test(answer), `Twee keer "Bovenaan" gaf ${response.status}: ${answer}`);
+    expect(readJson(file).secties.filter((sectie) => sectie.type === "bovenaan").length === 1, "Er staan nu twee keer Bovenaan in het bestand.");
+  });
+
+  await step("Buiten de eigen map schrijven lukt niet", async () => {
+    const response = await saveFile("content/nieuwsbrief/stiekem.json", { name: "nieuws", content: { titel: "Stiekem" } });
+    expect(!response.ok, `Opslaan in een andere map gaf ${response.status}.`);
+    expect(!fs.existsSync(path.join(SITE, "content/nieuwsbrief/stiekem.json")), "Het bestand staat er toch.");
+  });
+
+  await step("Wat de klant niet mag, kan hij ook niet opslaan", async () => {
+    const postgres = require("postgres");
+    const sql = postgres(process.env.DATABASE_URL, { max: 1 });
+    try {
+      await sql`update collaborator set permissions = ${JSON.stringify(["home"])} where user_id = 'smoke-user'`;
+      const response = await saveFile("content/nieuws/2026-12-01-stiekem.json", { name: "nieuws", content: { titel: "Stiekem" } });
+      expect(!response.ok, `Opslaan in Nieuws zonder toestemming gaf ${response.status}.`);
+      expect(!fs.existsSync(path.join(SITE, "content/nieuws/2026-12-01-stiekem.json")), "Het bericht staat er toch.");
+      const remove = await api("DELETE", `/files/${encodeURIComponent("content/nieuws/2026-11-14-kerstbrood.json")}?type=content&name=nieuws&sha=${shaOf("content/nieuws/2026-11-14-kerstbrood.json")}`);
+      expect(!remove.ok, `Verwijderen in Nieuws zonder toestemming gaf ${remove.status}.`);
+      expect(fs.existsSync(path.join(SITE, "content/nieuws/2026-11-14-kerstbrood.json")), "Het bericht is toch verwijderd.");
+    } finally {
+      await sql`update collaborator set permissions = null where user_id = 'smoke-user'`;
+      await sql.end();
+    }
   });
 
   console.log("Website (openbaar)");

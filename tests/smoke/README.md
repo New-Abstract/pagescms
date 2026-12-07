@@ -14,7 +14,10 @@ Hij doet wat een klant elke dag doet, en wordt rood als dat stuk is:
 8b. Telefoon: een pagina opent als de site zelf, met "Tik op een tekst of foto" en de paginakiezer
 9. De bezoekersteller van de websites antwoordt
 10. De kit voor de klantsites (`/kit/v1/...`) wordt geserveerd
-11. Geen JavaScript-fouten in de pagina's
+11. Rechten van de klant, met verzoeken buiten het scherm om (zoals een handige klant zou doen):
+    vastgezette velden (`readonly`/`hidden`) blijven staan, een `once`-blok kan niet twee keer,
+    niet schrijven buiten de eigen map, en niets opslaan of verwijderen waar de klant geen toestemming voor heeft
+12. Geen JavaScript-fouten in de pagina's
 
 Daarnaast controleert de workflow dat **elke tabel Row Level Security aan heeft**
 (anders leest de Supabase-API hem uit), en dat TypeScript en de bouw slagen.

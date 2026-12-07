@@ -1,4 +1,5 @@
 import { entryTitle, logActivity, schemaLabel } from "@/lib/activity";
+import { isPathInSchema } from "@/lib/schema-path";
 import { createOctokitInstance } from "@/lib/utils/octokit";
 import { restrictConfigForUser } from "@/lib/collaborator-permissions";
 import { isContentOperationAllowed } from "@/lib/operations";
@@ -69,8 +70,8 @@ export async function POST(
 
         if (schema.type === "file") throw new Error(`Renaming content of type "file" isn't allowed.`);
         
-        if (!normalizedPath.startsWith(schema.path)) throw new Error(`Invalid path "${params.path}" for ${data.type} "${data.name}".`);
-        if (!normalizedNewPath.startsWith(schema.path)) throw new Error(`Invalid path "${data.newPath}" for ${data.type} "${data.name}".`);
+        if (!isPathInSchema(normalizedPath, schema)) throw new Error(`Invalid path "${params.path}" for ${data.type} "${data.name}".`);
+        if (!isPathInSchema(normalizedNewPath, schema)) throw new Error(`Invalid path "${data.newPath}" for ${data.type} "${data.name}".`);
 
         if (getFileExtension(normalizedPath) !== (schema.extension ?? "")) throw new Error(`Invalid extension "${getFileExtension(normalizedPath)}" for ${data.type} "${data.name}".`);
         if (getFileExtension(normalizedNewPath) !== (schema.extension ?? "")) throw new Error(`Invalid extension "${getFileExtension(normalizedNewPath)}" for ${data.type} "${data.name}".`);
@@ -83,8 +84,8 @@ export async function POST(
         schemaCommitTemplates = schema?.commit?.templates;
         schemaCommitIdentity = schema?.commit?.identity;
         
-        if (!normalizedPath.startsWith(schema.input)) throw new Error(`Invalid path "${params.path}" for media.`);
-        if (!normalizedNewPath.startsWith(schema.input)) throw new Error(`Invalid path "${data.newPath}" for media.`);
+        if (!isPathInSchema(normalizedPath, schema, "media")) throw new Error(`Invalid path "${params.path}" for media.`);
+        if (!isPathInSchema(normalizedNewPath, schema, "media")) throw new Error(`Invalid path "${data.newPath}" for media.`);
         
         if (
           schema.extensions?.length > 0 &&

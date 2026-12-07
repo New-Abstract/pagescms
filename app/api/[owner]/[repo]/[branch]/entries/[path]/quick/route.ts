@@ -1,4 +1,5 @@
 import { type NextRequest } from "next/server";
+import { isPathInSchema } from "@/lib/schema-path";
 import { restrictConfigForUser } from "@/lib/collaborator-permissions";
 import { createOctokitInstance } from "@/lib/utils/octokit";
 import { getSchemaByName } from "@/lib/schema";
@@ -56,7 +57,7 @@ export async function POST(
     }
 
     const normalizedPath = normalizePath(params.path);
-    if (!normalizedPath.startsWith(schema.path)) throw createHttpError("Invalid path.", 400);
+    if (!isPathInSchema(normalizedPath, schema)) throw createHttpError("Invalid path.", 400);
     if (getFileExtension(normalizedPath) !== (schema.extension ?? "")) throw createHttpError("Invalid extension.", 400);
 
     // Check every value against its field.

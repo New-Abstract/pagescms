@@ -1,4 +1,5 @@
 import { type NextRequest } from "next/server";
+import { isPathInSchema } from "@/lib/schema-path";
 import { restrictConfigForUser } from "@/lib/collaborator-permissions";
 import { createOctokitInstance } from "@/lib/utils/octokit";
 import { readFns } from "@/fields/registry";
@@ -74,7 +75,7 @@ export async function GET(
       schema = getSchemaByName(config.object, name);
       if (!schema) throw createHttpError(`Schema not found for ${name}.`, 404);
 
-      if (!normalizedPath.startsWith(schema.path)) throw createHttpError(`Invalid path "${params.path}" for ${schema.type} "${name}".`, 400);
+      if (!isPathInSchema(normalizedPath, schema)) throw createHttpError(`Invalid path "${params.path}" for ${schema.type} "${name}".`, 400);
 
       const extension = schema.extension ?? "";
       if (getFileExtension(normalizedPath) !== extension) {

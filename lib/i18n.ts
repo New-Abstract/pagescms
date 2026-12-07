@@ -791,6 +791,7 @@ const nl: Dictionary = {
   "{count} details filled in. Check them and change what is not right.": "{count} gegevens ingevuld. Kijk ze even na en pas aan wat niet klopt.",
   "Could not reach the RDW. Try again or fill in the details yourself.": "De RDW is nu niet bereikbaar. Probeer het nog eens of vul de gegevens zelf in.",
   "There is no question yet.": "Je hebt nog niets gevraagd.",
+  "The block \"{block}\" may be used only once.": "Het blok \"{block}\" mag maar één keer op de pagina.",
 };
 
 const dictionaries: Record<string, Dictionary> = { nl };
