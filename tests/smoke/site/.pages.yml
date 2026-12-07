@@ -385,6 +385,10 @@ content:
       - { name: website, label: Adres van de website, type: string, description: "Bijvoorbeeld: https://www.bakkerijvoorbeeld.nl. Nodig voor Google (sitemap)." }
       - { name: telefoon, label: Telefoonnummer, type: string }
       - { name: email, label: E-mailadres, type: string }
+      # Rooktest: vastgezet door de websitebouwer. De klant ziet het KvK-nummer wel maar kan het niet
+      # aanpassen; het pakket ziet de klant niet. De server houdt dat ook tegen (lib/field-locks.ts).
+      - { name: kvk, label: KvK-nummer, type: string, readonly: true }
+      - { name: pakket, type: string, hidden: true }
       # Knop rechtsonder op elke pagina. Met een WhatsApp-nummer staat hij vanzelf aan.
       - { name: whatsapp, label: WhatsApp-nummer (mag leeg), type: string, description: "Bijvoorbeeld: 06 12345678. Bezoekers sturen je dan met één tik een WhatsApp-bericht." }
       - { name: whatsapptekst, label: Bericht dat al klaarstaat in WhatsApp (mag leeg), type: string, description: "Leeg = Hallo! Ik heb een vraag." }

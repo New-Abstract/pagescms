@@ -42,5 +42,7 @@
     "youtube": "",
     "pinterest": ""
   },
-  "zoekknop": false
+  "zoekknop": false,
+  "kvk": "12345678",
+  "pakket": "basis"
 }

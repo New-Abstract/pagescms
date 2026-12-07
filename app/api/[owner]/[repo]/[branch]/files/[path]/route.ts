@@ -18,6 +18,10 @@ import { buildCommitTokens, resolveCommitIdentity, resolveCommitMessage } from "
 import { requireApiUserSession } from "@/lib/session-server";
 import { recordMove } from "@/lib/redirects";
 import { githubSaveFile } from "@/lib/github-save-file";
+import { enforceClientLocks, hasClientLocks } from "@/lib/field-locks";
+import { hasGithubIdentity } from "@/lib/authz-shared";
+import { isPathInSchema } from "@/lib/schema-path";
+import { t } from "@/lib/i18n";
 
 /**
  * Create, update and delete individual files in a GitHub repository.
@@ -56,7 +60,7 @@ export async function POST(
         : "rename";
 
     let contentBase64;
-    let schema;
+    let schema: any;
     let schemaCommitTemplates: Record<string, string> | undefined;
     let schemaCommitIdentity: "app" | "user" | undefined;
     let activityContent: any;
@@ -73,7 +77,7 @@ export async function POST(
         schemaCommitTemplates = schema?.commit?.templates;
         schemaCommitIdentity = schema?.commit?.identity;
 
-        if (!normalizedPath.startsWith(schema.path)) throw new Error(`Invalid path "${params.path}" for ${data.type} "${data.name}".`);
+        if (!isPathInSchema(normalizedPath, schema)) throw new Error(`Invalid path "${params.path}" for ${data.type} "${data.name}".`);
 
         if (schema.subfolders === false && getParentPath(normalizedPath) !== schema.path) {
           throw new Error(`Subfolders are not allowed for collection "${data.name}".`);
@@ -132,15 +136,17 @@ export async function POST(
 
             let finalContentObject = JSON.parse(JSON.stringify(unwrappedContentObject));
 
-            if (config?.object?.settings?.content?.merge && data.sha && !schema.list) {
+            // Webstudio: a client is held to the locked fields of .pages.yml (see lib/field-locks.ts).
+            const clientLocks = !hasGithubIdentity(user) && hasClientLocks(contentFields);
+            const readExisting = async (filePath: string) => {
               const octokit = createOctokitInstance(token);
               const response = await octokit.rest.repos.getContent({
                 owner: params.owner,
                 repo: params.repo,
-                path: normalizedPath,
+                path: filePath,
                 ref: params.branch
               });
-              
+
               if (Array.isArray(response.data)) {
                 throw new Error("Expected a file but found a directory");
               } else if (response.data.type !== "file") {
@@ -148,7 +154,13 @@ export async function POST(
               }
 
               const existingContent = Buffer.from(response.data.content, "base64").toString();
-              const existingContentObject = parse(existingContent, { format: schema.format, delimiters: schema.delimiters });
+              return parse(existingContent, { format: schema.format, delimiters: schema.delimiters });
+            };
+            let existingForLocks: any = undefined;
+
+            if (config?.object?.settings?.content?.merge && data.sha && !schema.list) {
+              const existingContentObject = await readExisting(normalizedPath);
+              existingForLocks = existingContentObject;
 
               finalContentObject = mergeWith({}, existingContentObject, unwrappedContentObject, (objValue: any, srcValue: any) => {
                 if (Array.isArray(srcValue)) {
@@ -157,6 +169,37 @@ export async function POST(
               });
             }
             
+            if (clientLocks) {
+              // The entry as it is now. A copy ("Dupliceren") starts from the entry it copies.
+              let previous: any = null;
+              if (data.sha) {
+                previous = existingForLocks !== undefined ? existingForLocks : await readExisting(normalizedPath);
+              } else if (typeof data.copyFrom === "string" && data.copyFrom) {
+                const source = normalizePath(data.copyFrom);
+                if (
+                  isPathInSchema(source, schema)
+                  && getFileExtension(source) === (schema.extension ?? "")
+                  && !(schema.subfolders === false && getParentPath(source) !== schema.path)
+                ) {
+                  previous = await readExisting(source).catch(() => null);
+                }
+              }
+              // Both go through the same file format, so equal values compare equal.
+              const options = { format: schema.format, delimiters: schema.delimiters };
+              const next = parse(stringify(sanitizeObject(finalContentObject), options), options);
+              const wrap = (value: any) => schema.list ? { listWrapper: Array.isArray(value) ? value : [] } : (value ?? {});
+              const nextWrapped = wrap(next);
+              try {
+                enforceClientLocks(nextWrapped, previous ? wrap(previous) : null, contentFields, config?.object || {});
+              } catch (error: any) {
+                if (error?.status === 400 && error?.label) {
+                  throw createHttpError(t("The block \"{block}\" may be used only once.", { block: error.label }), 400);
+                }
+                throw error;
+              }
+              finalContentObject = schema.list ? nextWrapped.listWrapper : nextWrapped;
+            }
+
             const stringifiedContentObject = stringify(
               sanitizeObject(finalContentObject),
               {
@@ -178,7 +221,7 @@ export async function POST(
         schemaCommitTemplates = schema?.commit?.templates;
         schemaCommitIdentity = schema?.commit?.identity;
 
-        if (!normalizedPath.startsWith(schema.input)) throw new Error(`Invalid path "${params.path}" for media "${data.name}".`);
+        if (!isPathInSchema(normalizedPath, schema, "media")) throw new Error(`Invalid path "${params.path}" for media "${data.name}".`);
         
         if (getFileName(normalizedPath) === ".gitkeep") {
           // Folder creation
@@ -362,7 +405,7 @@ export async function DELETE(
         schemaCommitTemplates = schema?.commit?.templates;
         schemaCommitIdentity = schema?.commit?.identity;
         
-        if (!normalizedPath.startsWith(schema.path)) throw new Error(`Invalid path "${params.path}" for ${type} "${name}".`);
+        if (!isPathInSchema(normalizedPath, schema)) throw new Error(`Invalid path "${params.path}" for ${type} "${name}".`);
         
         if (schema.subfolders === false && getParentPath(normalizedPath) !== schema.path) {
           throw new Error(`Subfolders are not allowed for collection "${name}".`);
@@ -378,7 +421,7 @@ export async function DELETE(
         schemaCommitTemplates = schema?.commit?.templates;
         schemaCommitIdentity = schema?.commit?.identity;
 
-        if (!normalizedPath.startsWith(schema.input)) throw new Error(`Invalid path "${params.path}" for media "${name}".`);
+        if (!isPathInSchema(normalizedPath, schema, "media")) throw new Error(`Invalid path "${params.path}" for media "${name}".`);
 
         if (
           schema.extensions?.length > 0 &&

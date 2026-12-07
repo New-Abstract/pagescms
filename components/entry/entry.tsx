@@ -767,7 +767,9 @@ export function Entry({
             content: schema?.list === true
               ? contentObject.listWrapper
               : contentObject,
-            sha: sha
+            sha: sha,
+            // A copy keeps the locked (hidden/readonly) values of the entry it copies.
+            ...(!sha && copyFrom ? { copyFrom } : {}),
           }),
         });
         const data = await requireApiSuccess<any>(
