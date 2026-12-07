@@ -17,6 +17,22 @@
     {
       "dag": "Woensdag",
       "tijden": "08:00 – 17:30"
+    },
+    {
+      "dag": "Donderdag",
+      "tijden": "08:00 – 17:30"
+    },
+    {
+      "dag": "Vrijdag",
+      "tijden": "08:00 – 17:30"
+    },
+    {
+      "dag": "Zaterdag",
+      "tijden": "08:00 – 16:00"
+    },
+    {
+      "dag": "Zondag",
+      "tijden": ""
     }
   ],
   "whatsapp": "06 12345678",

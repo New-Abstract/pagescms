@@ -104,6 +104,37 @@ fields:
 - Een item in de laatste status blijft gewoon te bewerken.
 - Het eerste en laatste statuswoord worden filters boven de lijst ("Te koop 12").
 
+## Alle velden in één rustig overzicht
+
+Op de telefoon staan de gewone velden van een item (en van vaste gegevens) als regels,
+zoals de Instellingen van een telefoon: links wat het is, rechts wat er nu staat. Leeg =
+grijs "Invullen" (oranje als het verplicht is). Tik op een regel en het juiste hulpmiddel
+komt onderin, met **Annuleren** en **Klaar**:
+
+| Soort veld | Wat de klant krijgt |
+|---|---|
+| `string` | Groot tekstvak. Heet het veld telefoon/whatsapp, e-mail of website/link, dan komt het juiste toetsenbord |
+| `text` | Groot tekstvak voor meer regels |
+| `number` | Cijfertoetsenbord met de eenheid (`unit`) ernaast. Een jaartal krijgt geen punt (2021) |
+| `select` (tot 8 keuzes) | Grote knoppen; één tik kiest en sluit |
+| `select` (meer keuzes) | Lijst met zoekvak |
+| `select` met `multiple` | Lijst om af te vinken |
+| `date` | Grote kalender met Vandaag / Morgen / Leeg maken |
+| `boolean` | Schakelaar meteen in de regel |
+
+Foto's, opgemaakte tekst, lijsten, blokken en het kentekenveld (met Opzoeken) blijven zoals
+ze waren. Groepjes maak je met `group`:
+
+```yaml
+- { name: merk, type: string, group: Basis }
+- { name: brandstof, type: select, group: Techniek, options: { values: [Benzine, Diesel] } }
+```
+
+Velden met dezelfde `group` komen samen onder dat kopje, op de plek waar het groepje voor
+het eerst voorkomt. Zonder `group` blijft alles in de volgorde van `.pages.yml`. Wil je een
+veld toch als gewoon invulvak: `options: { phone_row: false }`. Op de computer verandert er
+niets.
+
 ## Fotovakken met namen
 
 ```yaml

@@ -187,11 +187,36 @@ const newContext = async (browser, options) => {
 
   await step("Telefoon: vaste gegevens openen met de balk Bewerken / Voorbeeld / Opslaan", async () => {
     await mobile.goto(`${BASE}${SITE_PATH}/file/algemeen`, { timeout: TIMEOUT });
-    await mobile.locator("#entry-form input").first().waitFor();
+    // Simple fields are rows on the phone (tap = the right tool), the rest boxes.
+    await mobile.locator("#entry-form :is(input, [data-phone-row])").first().waitFor();
     await mobile.getByRole("tab", { name: "Bewerken", exact: true }).waitFor();
     await mobile.getByRole("tab", { name: "Voorbeeld", exact: true }).waitFor();
     await mobile.getByRole("button", { name: /^(Opslaan|Opgeslagen)$/ }).last().waitFor();
     await shot(mobile, "5-telefoon-bewerken");
+  });
+
+  await step("Telefoon: overzicht met per veld het juiste hulpmiddel, en opslaan", async () => {
+    const readAlgemeen = () => JSON.parse(fs.readFileSync(path.join(SITE, "content/algemeen.json"), "utf8"));
+    // A choice of a few = big buttons; one tap picks and closes.
+    await mobile.locator('[data-field="snelknop"] button').first().click();
+    await mobile.getByRole("radio", { name: "Bellen", exact: true }).click();
+    await mobile.locator('[data-field="snelknop"]').getByText("Bellen", { exact: true }).waitFor();
+    // A phone number opens the phone keyboard.
+    await mobile.locator('[data-field="telefoon"] button').first().click();
+    const box = mobile.locator('[data-phone-sheet] input[type="tel"]');
+    await box.waitFor();
+    await shot(mobile, "5a-telefoon-veld");
+    await box.fill("077 765 43 21");
+    await mobile.getByRole("button", { name: "Klaar", exact: true }).click();
+    await mobile.locator('[data-field="telefoon"]').getByText("077 765 43 21").waitFor();
+    await mobile.getByRole("button", { name: "Opslaan", exact: true }).last().click();
+    const confirm = mobile.getByRole("button", { name: /Ja, zet live/ });
+    if (await confirm.isVisible({ timeout: 5000 }).catch(() => false)) await confirm.click();
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline && readAlgemeen().telefoon !== "077 765 43 21") await mobile.waitForTimeout(500);
+    const saved = readAlgemeen();
+    expect(saved.telefoon === "077 765 43 21", `telefoon is niet opgeslagen (staat: ${saved.telefoon}).`);
+    expect(saved.snelknop === "bellen", `snelknop is niet opgeslagen (staat: ${saved.snelknop}).`);
   });
 
   await step("Telefoon: website aanpassen toont de site met \"Tik op een tekst of foto\"", async () => {
